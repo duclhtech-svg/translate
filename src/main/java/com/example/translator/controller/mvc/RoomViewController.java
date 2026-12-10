@@ -25,6 +25,7 @@ public class RoomViewController {
         model.addAttribute("room", room);
         model.addAttribute("user", user);
         model.addAttribute("messages", chat.recentMessages(roomId, user));
+        model.addAttribute("activePage", "rooms");
         return "room/index";
     }
 }

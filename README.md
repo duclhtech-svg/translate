@@ -12,7 +12,15 @@ docker compose up --build
 
 Open [http://localhost:8080](http://localhost:8080), create an account, and sign in. MinIO console is at [http://localhost:9001](http://localhost:9001) (`minioadmin` / `minioadmin` by default). LiveKit listens on `ws://localhost:7880`.
 
-The Compose stack starts the app, MySQL 8, Redis 7, MinIO, and LiveKit. Persistent data is held in named Docker volumes. The local MinIO service uses a pinned `bitnamilegacy/minio` image because the upstream community container was unavailable from the configured registry during validation; that legacy image is intended only for local development. Select a currently supported MinIO/Amazon S3-compatible deployment image for production. For a deployed environment, replace all development credentials via environment variables and configure TLS, trusted websocket origins, backup/retention policies, and production-grade secrets.
+The Compose stack starts the app, MySQL 8, Redis 7, MinIO, and LiveKit. Persistent data is held in named Docker volumes. The local MinIO service uses a pinned `bitnamilegacy/minio` image because the upstream community container was unavailable from the configured registry during validation; that legacy image is intended only for local development. Select a currently supported MinIO/Amazon S3-compatible deployment image for production. For a deployed environment, replace all development credentials via environment variables and configure TLS, trusted websocket origins, backup/retention policies, and production-grade secrets. Compose passes the same `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` to both the app and LiveKit server.
+
+### GitHub Codespaces
+
+The Compose file uses the Codespaces-provided `CODESPACE_NAME` and `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN` to create the browser-facing MinIO URL. WebSocket origins allow the Codespaces forwarding domain, and the LiveKit browser client derives the signaling URL from the current `-8080` app hostname. Run `docker compose up --build` and open the forwarded 8080 port. The `.devcontainer/devcontainer.json` forwards the app, MinIO, LiveKit, MySQL, and Redis TCP ports; MySQL, Redis, and MinIO remain private.
+
+If running outside Codespaces, override `MINIO_PUBLIC_ENDPOINT` with `http://localhost:9000` (and keep `LIVEKIT_URL=ws://localhost:7880`). For an existing Codespace, use the Ports panel to forward the newly listed ports or rebuild the dev container to apply `devcontainer.json`. Docker Compose publishes LiveKit's local UDP media ports (`7882` and `50000-50100`), but Codespaces forwards TCP only; signaling can be reached, while reliable video/audio media requires LiveKit Cloud or another UDP-capable host.
+
+The room client joins even when the browser has no microphone or camera; it publishes whichever local tracks are available and shows a warning for unavailable devices. Once connected, microphone, camera, and screen-share controls stay visible; screen sharing does not require a camera or microphone.
 
 ### Configuration
 
@@ -39,6 +47,8 @@ Database schema changes are managed by Flyway. Do not use the development creden
 - LiveKit access tokens are issued only to room members; the room view can join/leave calls and render local/remote tracks.
 - REST endpoints use JSON and Spring Problem Details for API errors. CSRF protection remains enabled except for the SockJS transport endpoint; STOMP room subscriptions and message sends are checked against authenticated membership.
 
+The Thymeleaf interface is split into `/` (workspace), `/translate/text`, `/translate/document`, and `/rooms`; individual room conversations are available at `/rooms/{id}`. The text translation screen currently uses a mock engine that returns the original text. Document upload and room discovery are available from their dedicated pages.
+
 Main endpoints:
 
 | Method | Path | Purpose |
@@ -48,6 +58,7 @@ Main endpoints:
 | `GET` | `/api/translations` | List current user's jobs |
 | `GET` | `/api/translations/{id}` | Get owned job and available download URL |
 | `GET` | `/api/translations/{id}/download` | Redirect to a short-lived download URL |
+| `POST` | `/api/text-translations` | Translate text (`text`, `sourceLanguage`, `targetLanguage`; mock engine) |
 | `GET`, `POST` | `/api/rooms` | List or create rooms |
 | `POST` | `/api/rooms/{id}/join` | Join a room |
 | `GET` | `/api/rooms/{id}/messages` | Read recent messages as a member |
@@ -62,4 +73,4 @@ Main endpoints:
 
 ## Project layout
 
-Java sources follow the requested `config`, `controller/{mvc,api}`, `service/impl`, `repository`, `entity`, `dto`, `exception`, and `util`-ready package layout. Thymeleaf pages are under `templates/{layouts,auth,dashboard,room}`, with browser assets under `static`.
+Java sources follow the requested `config`, `controller/{mvc,api}`, `service/impl`, `repository`, `entity`, `dto`, `exception`, and `util`-ready package layout. Thymeleaf pages are under `templates/{layouts,fragments,auth,dashboard,translation,room}`, with browser assets under `static`.

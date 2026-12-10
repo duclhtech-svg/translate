@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<header th:fragment="navbar" class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
+    <div class="site-container flex h-[68px] items-center justify-between gap-4">
+        <a th:href="@{/}" class="group flex shrink-0 items-center gap-2.5" aria-label="Lingua workspace">
+            <span class="grid h-9 w-9 place-items-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-200 transition group-hover:bg-indigo-700">
+                <i data-lucide="languages" class="h-[19px] w-[19px]"></i>
+            </span>
+            <span class="text-lg font-semibold tracking-tight text-slate-900">Lingua</span>
+        </a>
+
+        <nav class="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
+            <a th:href="@{/}" th:class="${activePage == 'workspace' ? 'nav-item nav-item-active' : 'nav-item'}">
+                <i data-lucide="layout-dashboard" class="h-4 w-4"></i><span>Workspace</span>
+            </a>
+            <a th:href="@{/translate/text}" th:class="${activePage == 'text' ? 'nav-item nav-item-active' : 'nav-item'}">
+                <i data-lucide="languages" class="h-4 w-4"></i><span>Text translation</span>
+            </a>
+            <a th:href="@{/translate/document}" th:class="${activePage == 'document' ? 'nav-item nav-item-active' : 'nav-item'}">
+                <i data-lucide="file-text" class="h-4 w-4"></i><span>Documents</span>
+            </a>
+            <a th:href="@{/rooms}" th:class="${activePage == 'rooms' ? 'nav-item nav-item-active' : 'nav-item'}">
+                <i data-lucide="messages-square" class="h-4 w-4"></i><span>Chat rooms</span>
+            </a>
+        </nav>
+
+        <div class="flex shrink-0 items-center gap-2">
+            <div th:if="${user != null}" class="hidden items-center gap-2.5 sm:flex">
+                <span class="grid h-8 w-8 place-items-center rounded-full bg-indigo-50 text-xs font-semibold uppercase text-indigo-700"
+                      th:text="${#strings.substring(user.displayName, 0, 1)}">U</span>
+                <span class="max-w-32 truncate text-sm font-medium text-slate-700" th:text="${user.displayName}">User</span>
+                <form th:action="@{/logout}" method="post">
+                    <button class="nav-item ml-1" type="submit">
+                        <i data-lucide="log-out" class="h-4 w-4"></i><span>Sign out</span>
+                    </button>
+                </form>
+            </div>
+            <a th:if="${user == null}" th:href="@{/login}" class="button-primary !py-2 !text-sm">Sign in</a>
+            <button type="button" class="icon-button lg:hidden" id="mobile-nav-toggle" aria-label="Toggle navigation" aria-expanded="false">
+                <i data-lucide="menu" class="h-5 w-5"></i>
+            </button>
+        </div>
+    </div>
+    <nav id="mobile-nav" class="hidden border-t border-slate-100 bg-white py-3 lg:hidden" aria-label="Mobile navigation">
+        <div class="site-container flex flex-col gap-1">
+            <a th:href="@{/}" th:class="${activePage == 'workspace' ? 'nav-item nav-item-active' : 'nav-item'}">Workspace</a>
+            <a th:href="@{/translate/text}" th:class="${activePage == 'text' ? 'nav-item nav-item-active' : 'nav-item'}">Text translation</a>
+            <a th:href="@{/translate/document}" th:class="${activePage == 'document' ? 'nav-item nav-item-active' : 'nav-item'}">Documents</a>
+            <a th:href="@{/rooms}" th:class="${activePage == 'rooms' ? 'nav-item nav-item-active' : 'nav-item'}">Chat rooms</a>
+            <div th:if="${user != null}" class="mt-2 flex items-center justify-between border-t border-slate-100 pt-3 sm:hidden">
+                <span class="text-sm font-medium text-slate-600" th:text="${user.displayName}">User</span>
+                <form th:action="@{/logout}" method="post"><button class="nav-item" type="submit">Sign out</button></form>
+            </div>
+        </div>
+    </nav>
+</header>
+</body>
+</html>

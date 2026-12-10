@@ -1,22 +1,36 @@
-const uploadForm = document.querySelector("#upload-form");
-uploadForm?.addEventListener("submit", async (event) => {
+const uploadInput = document.querySelector("#file");
+const dropZone = document.querySelector("#drop-zone");
+const selectedFile = document.querySelector("#selected-file");
+
+function showSelectedFile(file) {
+    if (!selectedFile || !file) return;
+    selectedFile.replaceChildren();
+    const icon = document.createElement("i");
+    icon.dataset.lucide = "file-check-2";
+    icon.className = "h-4 w-4 text-indigo-600";
+    const description = document.createElement("span");
+    description.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+    selectedFile.append(icon, description);
+    selectedFile.classList.add("flex");
+    selectedFile.classList.remove("hidden");
+    window.lucide?.createIcons();
+}
+
+uploadInput?.addEventListener("change", () => showSelectedFile(uploadInput.files?.[0]));
+dropZone?.addEventListener("dragover", event => {
     event.preventDefault();
-    const status = document.querySelector("#upload-status");
-    const button = uploadForm.querySelector("button[type=submit]");
-    button.disabled = true;
-    status.textContent = "Uploading...";
-    try {
-        const response = await window.apiRequest("/api/translations", {
-            method: "POST",
-            body: new FormData(uploadForm)
-        });
-        if (!response.ok) throw new Error(await window.readProblem(response));
-        const job = await response.json();
-        status.textContent = `Job ${job.id} accepted. Refresh the page to see its status.`;
-        uploadForm.reset();
-    } catch (error) {
-        status.textContent = error.message;
-    } finally {
-        button.disabled = false;
-    }
+    dropZone.classList.add("is-dragging");
+});
+dropZone?.addEventListener("dragleave", event => {
+    if (!dropZone.contains(event.relatedTarget)) dropZone.classList.remove("is-dragging");
+});
+dropZone?.addEventListener("drop", event => {
+    event.preventDefault();
+    dropZone.classList.remove("is-dragging");
+    const [file] = event.dataTransfer.files;
+    if (!file || !uploadInput) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    uploadInput.files = transfer.files;
+    uploadInput.dispatchEvent(new Event("change", { bubbles: true }));
 });

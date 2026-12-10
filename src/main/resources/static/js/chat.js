@@ -8,6 +8,10 @@ if (root) {
     const userName = root.dataset.userName;
     const messages = document.querySelector("#chat-messages");
     const errorBox = document.querySelector("#chat-error");
+    const showChatStatus = message => {
+        errorBox.textContent = message;
+        errorBox.classList.toggle("text-rose-600", Boolean(message) && !message.endsWith("."));
+    };
     const stomp = new Client({
         webSocketFactory: () => new SockJS("/ws"),
         reconnectDelay: 3000,
@@ -15,7 +19,7 @@ if (root) {
             const message = JSON.parse(frame.body);
             if (!messages.querySelector(`[data-message-id="${CSS.escape(message.id)}"]`)) appendMessage(message);
         }),
-        onStompError: frame => { errorBox.textContent = frame.headers.message || "Chat connection failed."; }
+        onStompError: frame => showChatStatus(frame.headers.message || "Chat connection failed.")
     });
     stomp.activate();
 
@@ -28,7 +32,7 @@ if (root) {
         const sender = document.createElement("strong");
         sender.textContent = message.senderName;
         const time = document.createElement("span");
-        time.className = "text-secondary small ms-2";
+        time.className = "shrink-0 text-xs text-slate-400";
         time.textContent = new Date(message.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         header.append(sender, time);
         const content = document.createElement("div");
@@ -37,7 +41,7 @@ if (root) {
         article.append(header, content);
         Object.entries(message.translations || {}).forEach(([language, text]) => {
             const translation = document.createElement("div");
-            translation.className = "small text-primary";
+            translation.className = "mt-2 text-sm text-indigo-700";
             translation.textContent = `${language}: ${text}`;
             article.append(translation);
         });
@@ -50,7 +54,7 @@ if (root) {
         const input = document.querySelector("#chat-content");
         const content = input.value.trim();
         if (!content || !stomp.connected) {
-            errorBox.textContent = stomp.connected ? "Enter a message." : "Connecting to chat...";
+            showChatStatus(stomp.connected ? "Enter a message." : "Connecting to chat…");
             return;
         }
         stomp.publish({
@@ -61,7 +65,7 @@ if (root) {
             })
         });
         input.value = "";
-        errorBox.textContent = "";
+        showChatStatus("");
     });
 
     document.querySelector("#preferred-language").addEventListener("change", async event => {
@@ -72,9 +76,9 @@ if (root) {
             body: JSON.stringify({ language })
         });
         if (!response.ok) {
-            errorBox.textContent = await window.readProblem(response);
+            showChatStatus(await window.readProblem(response));
             return;
         }
-        errorBox.textContent = "Language preference saved.";
+        showChatStatus("Language preference saved.");
     });
 }
