@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layouts/base}">
+<head><title th:text="${room.name}">Chat room</title></head>
+<body>
+<section layout:fragment="content">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div><a th:href="@{/}" class="small">&larr; Dashboard</a><h1 class="h3 mb-0" th:text="${room.name}"></h1></div>
+        <div class="d-flex align-items-center gap-2">
+            <label for="preferred-language" class="small text-secondary">My language</label>
+            <input id="preferred-language" class="form-control form-control-sm language-input" maxlength="12"
+                   th:value="${user.preferredLanguage}" aria-label="Preferred language code">
+            <button type="button" class="btn btn-outline-primary btn-sm" id="join-video">Join video call</button>
+            <button type="button" class="btn btn-outline-danger btn-sm d-none" id="leave-video">Leave call</button>
+        </div>
+    </div>
+    <div class="alert alert-warning d-none" id="call-error" role="alert"></div>
+    <section class="video-grid mb-3" id="video-grid" aria-live="polite"></section>
+    <div class="card chat-card">
+        <div class="card-body d-flex flex-column">
+            <div id="chat-messages" class="chat-messages" aria-live="polite">
+                <article class="message" th:each="message : ${messages}" th:attr="data-message-id=${message.id}">
+                    <div><strong th:text="${message.senderName}"></strong><span class="text-secondary small ms-2" th:text="${#temporals.format(message.sentAt, 'HH:mm')}"></span></div>
+                    <div class="message-content" th:text="${message.content}"></div>
+                    <div class="small text-primary" th:each="translation : ${message.translations}"
+                         th:text="${translation.key + ': ' + translation.value}"></div>
+                </article>
+                <p class="text-secondary" th:if="${#lists.isEmpty(messages)}" id="empty-chat">No messages yet. Say hello!</p>
+            </div>
+            <form id="chat-form" class="d-flex gap-2 mt-3">
+                <input class="form-control" id="chat-content" maxlength="4000" autocomplete="off" placeholder="Write a message..." required>
+                <label class="small d-flex align-items-center gap-1 text-nowrap">
+                    <input type="checkbox" id="translate-message"> Translate
+                </label>
+                <button class="btn btn-primary" type="submit">Send</button>
+            </form>
+            <div class="small text-danger mt-2" id="chat-error" role="status"></div>
+        </div>
+    </div>
+    <div id="chat-app" hidden th:attr="data-room-id=${room.id},data-user-id=${user.id},data-user-name=${user.displayName}"></div>
+</section>
+<section layout:fragment="pageScripts">
+    <script type="module" th:src="@{/js/chat.js}"></script>
+    <script type="module" th:src="@{/js/livekit-client.js}"></script>
+</section>
+</body>
+</html>

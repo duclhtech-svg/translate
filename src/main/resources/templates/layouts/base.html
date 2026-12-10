@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title layout:title-pattern="$CONTENT_TITLE | Lingua">Lingua</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand fw-semibold" th:href="@{/}">Lingua</a>
+        <div class="d-flex align-items-center gap-3">
+            <span class="text-white-50" th:if="${user != null}" th:text="${user.displayName}"></span>
+            <form th:action="@{/logout}" method="post" th:if="${user != null}">
+                <button class="btn btn-sm btn-outline-light" type="submit">Sign out</button>
+            </form>
+        </div>
+    </div>
+</nav>
+<main class="container py-4" layout:fragment="content"></main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/app.js}"></script>
+<section layout:fragment="pageScripts"></section>
+</body>
+</html>

@@ -1,0 +1,12 @@
+body { background: #f5f7fb; }
+.auth-card { max-width: 430px; margin-top: 5vh; }
+.card { border: 1px solid #e6eaf0; border-radius: .8rem; }
+.chat-card { min-height: 420px; }
+.chat-messages { flex: 1; min-height: 300px; max-height: 55vh; overflow-y: auto; }
+.message { border-bottom: 1px solid #edf0f4; padding: .65rem 0; overflow-wrap: anywhere; }
+.message-content { white-space: pre-wrap; }
+.language-input { width: 90px; }
+.video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .75rem; }
+.video-tile { background: #151922; border-radius: .75rem; min-height: 180px; position: relative; overflow: hidden; }
+.video-tile video { width: 100%; height: 100%; max-height: 360px; object-fit: cover; }
+.video-tile .participant-name { position: absolute; bottom: .5rem; left: .75rem; color: white; z-index: 1; }
