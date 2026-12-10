@@ -51,6 +51,13 @@ livekit:
   api-key: ${LIVEKIT_API_KEY:devkey}
   api-secret: ${LIVEKIT_API_SECRET:secret}
 app:
+  translation:
+    provider: ${TRANSLATION_PROVIDER:mock}
+    libretranslate:
+      url: ${LIBRETRANSLATE_URL:http://localhost:5000}
+      api-key: ${LIBRETRANSLATE_API_KEY:}
+      connect-timeout-ms: ${LIBRETRANSLATE_CONNECT_TIMEOUT_MS:3000}
+      read-timeout-ms: ${LIBRETRANSLATE_READ_TIMEOUT_MS:8000}
   websocket:
     allowed-origins: ${WEBSOCKET_ALLOWED_ORIGINS:https://*.app.github.dev,http://localhost:*}
   chat:

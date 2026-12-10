@@ -19,6 +19,9 @@ services:
       LIVEKIT_URL: ${LIVEKIT_URL:-wss://${CODESPACE_NAME:-localhost}-7880.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-lingua-local-livekit-secret-key-32-chars}
+      TRANSLATION_PROVIDER: ${TRANSLATION_PROVIDER:-libretranslate}
+      LIBRETRANSLATE_URL: ${LIBRETRANSLATE_URL:-http://libretranslate:5000}
+      LIBRETRANSLATE_API_KEY: ${LIBRETRANSLATE_API_KEY:-}
       WEBSOCKET_ALLOWED_ORIGINS: ${WEBSOCKET_ALLOWED_ORIGINS:-https://*.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev},http://localhost:*}
     depends_on:
       mysql:
@@ -27,6 +30,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      libretranslate:
+        condition: service_started
     restart: unless-stopped
 
   mysql:
@@ -75,6 +80,22 @@ services:
       timeout: 5s
       retries: 20
 
+  libretranslate:
+    image: libretranslate/libretranslate:latest
+    environment:
+      LT_LOAD_ONLY: en,vi,ja,ko,fr,de,es,zh
+      LT_UPDATE_MODELS: "false"
+    ports:
+      - "5000:5000"
+    volumes:
+      - libretranslate_data:/home/libretranslate/.local
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:5000/languages"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
   livekit:
     image: livekit/livekit-server:v1.8.0
     command:
@@ -94,3 +115,4 @@ volumes:
   mysql_data:
   redis_data:
   minio_data:
+  libretranslate_data:

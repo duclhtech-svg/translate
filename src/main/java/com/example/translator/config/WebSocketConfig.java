@@ -44,28 +44,41 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new ChannelInterceptor() {
+        registration.interceptors(roomMembershipInterceptor());
+    }
+
+    ChannelInterceptor roomMembershipInterceptor() {
+        return new ChannelInterceptor() {
             @Override
             public Message<?> preSend(Message<?> message, MessageChannel channel) {
                 StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-                if (accessor != null && StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
-                    String destination = accessor.getDestination();
-                    if (destination != null && destination.startsWith("/topic/rooms/")) {
-                        if (accessor.getUser() == null) throw new IllegalArgumentException("Authentication required");
-                        try {
-                            UUID roomId = UUID.fromString(destination.substring("/topic/rooms/".length()));
-                            UUID userId = users.findByEmailIgnoreCase(accessor.getUser().getName())
-                                    .orElseThrow(() -> new IllegalArgumentException("Unknown user")).getId();
-                            if (rooms.findByIdAndMembers_Id(roomId, userId).isEmpty()) {
-                                throw new IllegalArgumentException("Room membership required");
-                            }
-                        } catch (IllegalArgumentException exception) {
-                            throw exception;
-                        }
+                if (accessor == null) return message;
+                String destination = accessor.getDestination();
+                StompCommand command = accessor.getCommand();
+                String roomIdValue = null;
+                if (StompCommand.SUBSCRIBE.equals(command) && destination != null
+                        && destination.startsWith("/topic/rooms/")) {
+                    roomIdValue = destination.substring("/topic/rooms/".length());
+                } else if (StompCommand.SEND.equals(command) && destination != null
+                        && destination.startsWith("/app/rooms/") && destination.endsWith("/send")) {
+                    roomIdValue = destination.substring("/app/rooms/".length(), destination.length() - "/send".length());
+                }
+                if (roomIdValue != null) {
+                    if (accessor.getUser() == null) throw new IllegalArgumentException("Authentication required");
+                    UUID roomId;
+                    try {
+                        roomId = UUID.fromString(roomIdValue);
+                    } catch (IllegalArgumentException exception) {
+                        throw new IllegalArgumentException("Invalid room id", exception);
+                    }
+                    UUID userId = users.findByEmailIgnoreCase(accessor.getUser().getName())
+                            .orElseThrow(() -> new IllegalArgumentException("Unknown user")).getId();
+                    if (rooms.findByIdAndMembers_Id(roomId, userId).isEmpty()) {
+                        throw new IllegalArgumentException("Room membership required");
                     }
                 }
                 return message;
             }
-        });
+        };
     }
 }

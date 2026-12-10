@@ -52,12 +52,21 @@ if (app) {
     }
 
     function detachParticipant(participant) {
-        grid.querySelectorAll(`[data-identity="${CSS.escape(participant.identity)}"]`).forEach(tile => tile.remove());
+        participant.trackPublications?.forEach(publication => {
+            publication.track?.detach().forEach(element => element.remove());
+        });
+        grid.querySelectorAll(`[data-identity="${CSS.escape(participant.identity)}"]`).forEach(tile => {
+            tile.querySelectorAll("video, audio").forEach(element => element.remove());
+            tile.remove();
+        });
     }
 
-    function detachTrack(participant, source) {
+    function detachTrack(participant, source, track) {
+        track?.detach().forEach(element => element.remove());
         const selector = `[data-identity="${CSS.escape(participant.identity)}"][data-source="${CSS.escape(source)}"]`;
-        grid.querySelector(selector)?.remove();
+        const tile = grid.querySelector(selector);
+        tile?.querySelectorAll("video, audio").forEach(element => element.remove());
+        tile?.remove();
     }
 
     function setButtonState(button, label, icon, enabled) {
@@ -78,6 +87,27 @@ if (app) {
     function showCallMessage(message) {
         error.textContent = message;
         error.classList.remove("hidden");
+    }
+
+    function resetCallUi(message, roomToClean = room) {
+        if (room === roomToClean) room = undefined;
+        if (roomToClean) {
+            detachParticipant(roomToClean.localParticipant);
+            roomToClean.remoteParticipants.forEach(detachParticipant);
+        }
+        grid.replaceChildren();
+        grid.innerHTML = '<div class="video-placeholder"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-slate-800 text-slate-400"><i data-lucide="users" class="h-5 w-5"></i></span><p class="mt-3 text-sm font-medium text-slate-300">Your call is ready</p><p class="mt-1 text-xs text-slate-500">Join to connect with this room.</p></div>';
+        controls.classList.add("hidden");
+        leaveButton.classList.add("hidden");
+        joinButton.classList.remove("hidden");
+        joinButton.disabled = false;
+        microphoneEnabled = false;
+        cameraEnabled = false;
+        screenShareEnabled = false;
+        updateControlLabels();
+        if (message) showCallMessage(message);
+        else error.classList.add("hidden");
+        window.lucide?.createIcons();
     }
 
     function isMediaDeviceError(exception) {
@@ -178,24 +208,39 @@ if (app) {
             if (!response.ok) throw new Error(await window.readProblem(response));
             const credentials = await response.json();
             room = new Room();
+            const activeRoom = room;
             room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => attachTrack(track, participant));
             room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
-                track.detach().forEach(element => element.remove());
-                detachTrack(participant, track.source || (track.kind === Track.Kind.Audio ? Track.Source.Microphone : Track.Source.Camera));
+                detachTrack(participant,
+                    track.source || (track.kind === Track.Kind.Audio ? Track.Source.Microphone : Track.Source.Camera), track);
             });
-            room.on(RoomEvent.LocalTrackPublished, publication => {
-                if (publication.track) attachTrack(publication.track, room.localParticipant, true);
+            activeRoom.on(RoomEvent.LocalTrackPublished, publication => {
+                if (publication.track) attachTrack(publication.track, activeRoom.localParticipant, true);
             });
-            room.on(RoomEvent.LocalTrackUnpublished, publication => {
-                const source = publication.source;
-                if (publication.track) publication.track.detach().forEach(element => element.remove());
-                if (source) detachTrack(room.localParticipant, source);
+            activeRoom.on(RoomEvent.LocalTrackUnpublished, publication => {
+                const source = publication.track?.source || publication.source;
+                if (source) detachTrack(activeRoom.localParticipant, source, publication.track);
                 if (source === Track.Source.Microphone) microphoneEnabled = false;
                 if (source === Track.Source.Camera) cameraEnabled = false;
                 if (source === Track.Source.ScreenShare) screenShareEnabled = false;
                 updateControlLabels();
             });
             room.on(RoomEvent.ParticipantDisconnected, detachParticipant);
+            room.on(RoomEvent.Reconnecting, () => {
+                if (room === activeRoom) showCallMessage("Reconnecting to the video call…");
+            });
+            room.on(RoomEvent.Reconnected, () => {
+                if (room !== activeRoom) return;
+                showCallMessage("Video call reconnected.");
+                window.setTimeout(() => {
+                    if (room === activeRoom && error.textContent === "Video call reconnected.") {
+                        error.classList.add("hidden");
+                    }
+                }, 2500);
+            });
+            room.on(RoomEvent.Disconnected, () => {
+                if (room === activeRoom) resetCallUi("Video call disconnected.", activeRoom);
+            });
             await room.connect(resolveLiveKitUrl(credentials.serverUrl), credentials.token);
             const unavailableDevices = await publishAvailableMedia();
             if (unavailableDevices.length) {
@@ -205,27 +250,30 @@ if (app) {
             leaveButton.classList.remove("hidden");
             controls.classList.remove("hidden");
         } catch (exception) {
-            showCallMessage(exception.message);
-            joinButton.disabled = false;
-            if (room) await room.disconnect();
+            const failedRoom = room;
             room = undefined;
+            if (failedRoom) {
+                try {
+                    await failedRoom.disconnect();
+                } catch (disconnectException) {
+                    console.warn("Could not disconnect the failed LiveKit room cleanly.", disconnectException);
+                }
+            }
+            resetCallUi(exception.message, failedRoom);
         }
     });
 
     leaveButton.addEventListener("click", async () => {
-        if (room) await room.disconnect();
+        const activeRoom = room;
         room = undefined;
-        grid.replaceChildren();
-        controls.classList.add("hidden");
-        leaveButton.classList.add("hidden");
-        joinButton.classList.remove("hidden");
-        joinButton.disabled = false;
-        microphoneEnabled = false;
-        cameraEnabled = false;
-        screenShareEnabled = false;
-        error.classList.add("hidden");
-        grid.innerHTML = '<div class="video-placeholder"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-slate-800 text-slate-400"><i data-lucide="users" class="h-5 w-5"></i></span><p class="mt-3 text-sm font-medium text-slate-300">Your call is ready</p><p class="mt-1 text-xs text-slate-500">Join to connect with this room.</p></div>';
-        window.lucide?.createIcons();
-        updateControlLabels();
+        if (activeRoom) {
+            try {
+                await activeRoom.disconnect();
+            } catch (exception) {
+                resetCallUi(`Could not cleanly disconnect from the video call: ${exception.message}`, activeRoom);
+                return;
+            }
+        }
+        resetCallUi("You left the video call.", activeRoom);
     });
 }

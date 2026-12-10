@@ -63,7 +63,7 @@
                 <span class="grid h-9 w-9 place-items-center rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="message-circle" class="h-4 w-4"></i></span>
             </div>
             <div id="chat-messages" class="chat-messages flex-1 px-5 py-2">
-                <article th:each="message : ${messages}" class="message">
+                <article th:each="message : ${messages}" class="message" th:attr="data-message-id=${message.id}">
                     <div class="flex items-baseline justify-between gap-3">
                         <strong class="truncate text-sm font-semibold text-slate-800" th:text="${message.senderName}">User</strong>
                         <time class="shrink-0 text-xs text-slate-400" th:text="${#temporals.format(message.sentAt, 'HH:mm')}">12:00</time>
