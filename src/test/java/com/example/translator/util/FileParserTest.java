@@ -12,15 +12,16 @@ class FileParserTest {
     }
 
     @Test
-    void acceptsSupportedExtensionsCaseInsensitively() {
-        assertDoesNotThrow(() -> FileParser.requireSupported("contract.DOCX"));
-        assertDoesNotThrow(() -> FileParser.requireSupported("scan.PDF"));
+    void acceptsTxtExtensionCaseInsensitively() {
         assertDoesNotThrow(() -> FileParser.requireSupported("notes.txt"));
+        assertDoesNotThrow(() -> FileParser.requireSupported("NOTES.TXT"));
     }
 
     @Test
     void rejectsUnsupportedExtension() {
         assertThrows(BusinessException.class, () -> FileParser.requireSupported("payload.exe"));
+        assertThrows(BusinessException.class, () -> FileParser.requireSupported("contract.docx"));
+        assertThrows(BusinessException.class, () -> FileParser.requireSupported("scan.pdf"));
         assertThrows(BusinessException.class, () -> FileParser.requireSupported("no-extension"));
     }
 }

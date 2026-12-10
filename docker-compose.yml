@@ -20,6 +20,8 @@ services:
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-lingua-local-livekit-secret-key-32-chars}
       WEBSOCKET_ALLOWED_ORIGINS: ${WEBSOCKET_ALLOWED_ORIGINS:-https://*.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev},http://localhost:*}
+      GOOGLE_APPS_SCRIPT_URL: ${GOOGLE_APPS_SCRIPT_URL:-}
+      GOOGLE_APPS_SCRIPT_TOKEN: ${GOOGLE_APPS_SCRIPT_TOKEN:-}
     depends_on:
       mysql:
         condition: service_healthy

@@ -51,6 +51,10 @@ livekit:
   api-key: ${LIVEKIT_API_KEY:devkey}
   api-secret: ${LIVEKIT_API_SECRET:secret}
 app:
+  translation:
+    google-apps-script:
+      url: ${GOOGLE_APPS_SCRIPT_URL:}
+      token: ${GOOGLE_APPS_SCRIPT_TOKEN:}
   websocket:
     allowed-origins: ${WEBSOCKET_ALLOWED_ORIGINS:https://*.app.github.dev,http://localhost:*}
   chat:

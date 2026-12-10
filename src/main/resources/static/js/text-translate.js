@@ -33,6 +33,10 @@ if (translationForm) {
     });
     document.querySelector("#swap-languages").addEventListener("click", () => {
         const previousSource = sourceLanguage.value;
+        if (previousSource === "auto") {
+            status.textContent = "Select a source language before swapping.";
+            return;
+        }
         sourceLanguage.value = targetLanguage.value;
         targetLanguage.value = previousSource;
     });

@@ -35,6 +35,8 @@ The room client joins even when the browser has no microphone or camera; it publ
 | `MINIO_ENDPOINT`, `MINIO_PUBLIC_ENDPOINT` | `http://localhost:9000` | Internal API and browser-reachable presigned URL endpoint |
 | `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | MinIO development credentials | MinIO credentials |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | local LiveKit | LiveKit token signing |
+| `GOOGLE_APPS_SCRIPT_URL` | unset | Deployed Apps Script web app `/exec` URL |
+| `GOOGLE_APPS_SCRIPT_TOKEN` | unset | Must match the script's `TRANSLATION_API_TOKEN` property |
 | `WEBSOCKET_ALLOWED_ORIGINS` | `http://localhost:*` | Comma-separated allowed websocket origins |
 
 Database schema changes are managed by Flyway. Do not use the development credentials in a shared or production environment.
@@ -47,7 +49,7 @@ Database schema changes are managed by Flyway. Do not use the development creden
 - LiveKit access tokens are issued only to room members; the room view can join/leave calls and render local/remote tracks.
 - REST endpoints use JSON and Spring Problem Details for API errors. CSRF protection remains enabled except for the SockJS transport endpoint; STOMP room subscriptions and message sends are checked against authenticated membership.
 
-The Thymeleaf interface is split into `/` (workspace), `/translate/text`, `/translate/document`, and `/rooms`; individual room conversations are available at `/rooms/{id}`. The text translation screen currently uses a mock engine that returns the original text. Document upload and room discovery are available from their dedicated pages.
+The Thymeleaf interface is split into `/` (workspace), `/translate/text`, `/translate/document`, and `/rooms`; individual room conversations are available at `/rooms/{id}`. Text, chat, and TXT document translations use the configured Google Apps Script web app.
 
 Main endpoints:
 
@@ -58,7 +60,7 @@ Main endpoints:
 | `GET` | `/api/translations` | List current user's jobs |
 | `GET` | `/api/translations/{id}` | Get owned job and available download URL |
 | `GET` | `/api/translations/{id}/download` | Redirect to a short-lived download URL |
-| `POST` | `/api/text-translations` | Translate text (`text`, `sourceLanguage`, `targetLanguage`; mock engine) |
+| `POST` | `/api/text-translations` | Translate text (`text`, `sourceLanguage`, `targetLanguage`) |
 | `GET`, `POST` | `/api/rooms` | List or create rooms |
 | `POST` | `/api/rooms/{id}/join` | Join a room |
 | `GET` | `/api/rooms/{id}/messages` | Read recent messages as a member |
@@ -69,7 +71,7 @@ Main endpoints:
 
 ## Translation providers
 
-`TranslationEngine` and `ChatTranslationEngine` are provider seams. The included `MockTranslationEngine` annotates `.txt` output and passes `.docx`/`.pdf` bytes through unchanged; it does **not** perform real translation. `MockChatTranslationEngine` returns the original text. Replace these beans with a production provider and a format-aware document pipeline before presenting output as a genuine translation.
+Text, chat, and TXT document translation call the Google Apps Script web app in `google-apps-script-translation.gs`. Deploy the script as a web app, set its `TRANSLATION_API_TOKEN` Script Property, and configure the same token plus the deployed `/exec` URL through `GOOGLE_APPS_SCRIPT_TOKEN` and `GOOGLE_APPS_SCRIPT_URL`. DOCX and PDF uploads are not supported because this script accepts plain text only. Calls are split into batches within the script's 20,000-character request limit.
 
 ## Project layout
 

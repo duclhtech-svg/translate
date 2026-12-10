@@ -15,12 +15,12 @@
     <section class="surface-card p-5 sm:p-7">
         <form id="upload-form" class="space-y-6">
             <label id="drop-zone" for="file" class="drop-zone group">
-                <input class="sr-only" id="file" name="file" type="file" accept=".txt,.docx,.pdf" required>
+                <input class="sr-only" id="file" name="file" type="file" accept=".txt,text/plain" required>
                 <span class="grid h-14 w-14 place-items-center rounded-2xl bg-indigo-50 text-indigo-600 transition group-hover:scale-105 group-hover:bg-indigo-100">
                     <i data-lucide="cloud-upload" class="h-7 w-7"></i>
                 </span>
                 <span class="mt-4 text-base font-semibold text-slate-800">Drop your document here, or <span class="text-indigo-600">browse</span></span>
-                <span class="mt-2 text-sm text-slate-500">TXT, DOCX, or PDF · Up to 25 MB</span>
+                <span class="mt-2 text-sm text-slate-500">TXT · Up to 25 MB</span>
                 <span id="selected-file" class="mt-4 hidden items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm"></span>
             </label>
 
@@ -46,7 +46,7 @@
                 </label>
             </div>
             <div class="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                <p class="text-xs leading-5 text-slate-400">Demo mode: .txt files receive a mock label; DOCX and PDF files are preserved unchanged.</p>
+                <p class="text-xs leading-5 text-slate-400">TXT documents are translated using the configured Google Apps Script service.</p>
                 <button class="button-primary w-full justify-center sm:w-auto" type="submit">
                     <i data-lucide="languages" class="h-4 w-4"></i><span>Upload and translate</span>
                 </button>

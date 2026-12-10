@@ -8,7 +8,12 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import java.util.concurrent.Executor;
 
 @Configuration
-@EnableConfigurationProperties({MinioProperties.class, LiveKitProperties.class, ChatProperties.class})
+@EnableConfigurationProperties({
+        MinioProperties.class,
+        LiveKitProperties.class,
+        ChatProperties.class,
+        GoogleAppsScriptProperties.class
+})
 public class AppConfig {
     @Bean
     MinioClient minioClient(MinioProperties properties) {
