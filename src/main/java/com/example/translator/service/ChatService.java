@@ -14,4 +14,9 @@ public interface ChatService {
     ChatRoom getMemberRoom(UUID roomId, AppUser user);
     List<ChatMessagePayload> recentMessages(UUID roomId, AppUser user);
     ChatMessagePayload sendMessage(UUID roomId, AppUser sender, String content, boolean translateForRecipients);
+
+    default ChatMessagePayload sendMessage(UUID roomId, AppUser sender, String content,
+                                           boolean translateForRecipients, String explicitSourceLanguage) {
+        return sendMessage(roomId, sender, content, translateForRecipients);
+    }
 }

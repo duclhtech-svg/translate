@@ -24,6 +24,7 @@ if (app) {
 
     function attachTrack(track, participant, local = false) {
         const source = track.source || (track.kind === Track.Kind.Audio ? Track.Source.Microphone : Track.Source.Camera);
+        if (local && source === Track.Source.ScreenShareAudio) return;
         const selector = `[data-identity="${CSS.escape(participant.identity)}"][data-source="${CSS.escape(source)}"]`;
         if (grid.querySelector(selector)) return;
         const tile = document.createElement("div");
@@ -43,6 +44,7 @@ if (app) {
         } else {
             const element = track.attach();
             element.autoplay = true;
+            element.muted = local;
             element.dataset.audioIdentity = participant.identity;
             tile.append(element);
             element.hidden = true;
@@ -89,12 +91,28 @@ if (app) {
         error.classList.remove("hidden");
     }
 
+    function emitCallEvent(name, detail = {}) {
+        app.dispatchEvent(new CustomEvent(name, { detail }));
+    }
+
+    function notifyRemoteAudioSubscribed(track, participant) {
+        if (track && track.kind === Track.Kind.Audio && track.mediaStreamTrack) {
+            emitCallEvent("livekit:remote-audio-added", {
+                trackId: track.sid || track.mediaStreamTrack.id,
+                mediaStreamTrack: track.mediaStreamTrack,
+                participantIdentity: participant.identity,
+                participantName: participant.name || participant.identity
+            });
+        }
+    }
+
     function resetCallUi(message, roomToClean = room) {
         if (room === roomToClean) room = undefined;
         if (roomToClean) {
             detachParticipant(roomToClean.localParticipant);
             roomToClean.remoteParticipants.forEach(detachParticipant);
         }
+        emitCallEvent("livekit:disconnected");
         grid.replaceChildren();
         grid.innerHTML = '<div class="video-placeholder"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-slate-800 text-slate-400"><i data-lucide="users" class="h-5 w-5"></i></span><p class="mt-3 text-sm font-medium text-slate-300">Your call is ready</p><p class="mt-1 text-xs text-slate-500">Join to connect with this room.</p></div>';
         controls.classList.add("hidden");
@@ -178,9 +196,14 @@ if (app) {
         screenShareButton.disabled = true;
         error.classList.add("hidden");
         try {
-            const publication = await room.localParticipant.setScreenShareEnabled(enabled);
+            const publication = enabled
+                ? await room.localParticipant.setScreenShareEnabled(true, { audio: true, systemAudio: "include" })
+                : await room.localParticipant.setScreenShareEnabled(false);
             if (publication?.track) attachTrack(publication.track, room.localParticipant, true);
-            if (!enabled) detachTrack(room.localParticipant, Track.Source.ScreenShare);
+            if (!enabled) {
+                detachTrack(room.localParticipant, Track.Source.ScreenShare);
+                detachTrack(room.localParticipant, Track.Source.ScreenShareAudio);
+            }
             screenShareEnabled = enabled;
             updateControlLabels();
         } catch (exception) {
@@ -209,10 +232,18 @@ if (app) {
             const credentials = await response.json();
             room = new Room();
             const activeRoom = room;
-            room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => attachTrack(track, participant));
+            room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+                attachTrack(track, participant);
+                notifyRemoteAudioSubscribed(track, participant);
+            });
             room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
                 detachTrack(participant,
                     track.source || (track.kind === Track.Kind.Audio ? Track.Source.Microphone : Track.Source.Camera), track);
+                if (track.kind === Track.Kind.Audio) {
+                    emitCallEvent("livekit:remote-audio-removed", {
+                        trackId: track.sid || track.mediaStreamTrack?.id
+                    });
+                }
             });
             activeRoom.on(RoomEvent.LocalTrackPublished, publication => {
                 if (publication.track) attachTrack(publication.track, activeRoom.localParticipant, true);
@@ -222,10 +253,18 @@ if (app) {
                 if (source) detachTrack(activeRoom.localParticipant, source, publication.track);
                 if (source === Track.Source.Microphone) microphoneEnabled = false;
                 if (source === Track.Source.Camera) cameraEnabled = false;
-                if (source === Track.Source.ScreenShare) screenShareEnabled = false;
+                if (source === Track.Source.ScreenShare) {
+                    screenShareEnabled = false;
+                    detachTrack(activeRoom.localParticipant, Track.Source.ScreenShareAudio);
+                }
                 updateControlLabels();
             });
-            room.on(RoomEvent.ParticipantDisconnected, detachParticipant);
+            room.on(RoomEvent.ParticipantDisconnected, participant => {
+                detachParticipant(participant);
+                emitCallEvent("livekit:participant-disconnected", {
+                    participantIdentity: participant.identity
+                });
+            });
             room.on(RoomEvent.Reconnecting, () => {
                 if (room === activeRoom) showCallMessage("Reconnecting to the video call…");
             });
@@ -242,6 +281,12 @@ if (app) {
                 if (room === activeRoom) resetCallUi("Video call disconnected.", activeRoom);
             });
             await room.connect(resolveLiveKitUrl(credentials.serverUrl), credentials.token);
+            emitCallEvent("livekit:connected", { roomName: app.dataset.roomId });
+            room.remoteParticipants.forEach(participant => {
+                participant.trackPublications.forEach(publication => {
+                    if (publication.track) notifyRemoteAudioSubscribed(publication.track, participant);
+                });
+            });
             const unavailableDevices = await publishAvailableMedia();
             if (unavailableDevices.length) {
                 showCallMessage(`Connected without ${unavailableDevices.join(" and ")}. You can still use the call controls or share your screen.`);

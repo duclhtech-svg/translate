@@ -1,6 +1,8 @@
 spring:
   application:
     name: translator
+  config:
+    import: optional:file:.env[.properties]
   profiles:
     default: local
   datasource:
@@ -58,6 +60,24 @@ app:
       api-key: ${LIBRETRANSLATE_API_KEY:}
       connect-timeout-ms: ${LIBRETRANSLATE_CONNECT_TIMEOUT_MS:3000}
       read-timeout-ms: ${LIBRETRANSLATE_READ_TIMEOUT_MS:8000}
+    gemini:
+      url: ${GEMINI_URL:https://generativelanguage.googleapis.com}
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-2.0-flash}
+      connect-timeout-ms: ${GEMINI_CONNECT_TIMEOUT_MS:3000}
+      read-timeout-ms: ${GEMINI_READ_TIMEOUT_MS:10000}
+    google-web:
+      url: ${GOOGLE_TRANSLATE_WEB_URL:https://translate.googleapis.com}
+      connect-timeout-ms: ${GOOGLE_TRANSLATE_WEB_CONNECT_TIMEOUT_MS:3000}
+      read-timeout-ms: ${GOOGLE_TRANSLATE_WEB_READ_TIMEOUT_MS:8000}
+  speech:
+    provider: ${STT_PROVIDER:mock}
+    whisper:
+      url: ${WHISPER_URL:http://localhost:8000}
+      model: ${WHISPER_MODEL:Systran/faster-whisper-small}
+      api-key: ${WHISPER_API_KEY:}
+      connect-timeout-ms: ${WHISPER_CONNECT_TIMEOUT_MS:5000}
+      read-timeout-ms: ${WHISPER_READ_TIMEOUT_MS:20000}
   websocket:
     allowed-origins: ${WEBSOCKET_ALLOWED_ORIGINS:https://*.app.github.dev,http://localhost:*}
   chat:

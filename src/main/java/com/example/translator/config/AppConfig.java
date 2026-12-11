@@ -9,7 +9,7 @@ import java.util.concurrent.Executor;
 
 @Configuration
 @EnableConfigurationProperties({MinioProperties.class, LiveKitProperties.class, ChatProperties.class,
-        TranslationProperties.class})
+        TranslationProperties.class, SpeechProperties.class})
 public class AppConfig {
     @Bean
     MinioClient minioClient(MinioProperties properties) {

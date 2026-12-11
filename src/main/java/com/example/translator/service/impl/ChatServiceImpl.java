@@ -124,15 +124,27 @@ public class ChatServiceImpl implements ChatService {
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ChatMessagePayload sendMessage(UUID roomId, AppUser sender, String content, boolean translateForRecipients) {
+        return sendMessage(roomId, sender, content, translateForRecipients, null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public ChatMessagePayload sendMessage(UUID roomId, AppUser sender, String content,
+                                          boolean translateForRecipients, String explicitSourceLanguage) {
         String normalized = content == null ? "" : content.trim();
         if (normalized.isEmpty() || normalized.length() > 4000) throw new BusinessException("Message must contain 1 to 4000 characters");
+        boolean hasExplicitSource = explicitSourceLanguage != null
+                && !explicitSourceLanguage.isBlank()
+                && !"auto".equalsIgnoreCase(explicitSourceLanguage.trim());
         SendContext context = Objects.requireNonNull(readTransaction.execute(status -> {
             ChatRoom room = getMemberRoom(roomId, sender);
-            String sourceLanguage = sender.getPreferredLanguage();
+            String sourceLanguage = hasExplicitSource
+                    ? explicitSourceLanguage.trim().toLowerCase(Locale.ROOT)
+                    : sender.getPreferredLanguage();
             LinkedHashSet<String> targets = new LinkedHashSet<>();
             if (translateForRecipients || properties.isTranslateByDefault()) {
                 room.getMembers().stream()
-                        .filter(member -> !member.getId().equals(sender.getId()))
+                        .filter(member -> hasExplicitSource || !member.getId().equals(sender.getId()))
                         .map(AppUser::getPreferredLanguage)
                         .filter(Objects::nonNull)
                         .map(String::trim)

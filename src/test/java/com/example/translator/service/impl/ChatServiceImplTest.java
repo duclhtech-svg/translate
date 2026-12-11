@@ -123,6 +123,30 @@ class ChatServiceImplTest {
         assertNotNull(saved.get());
     }
 
+    @Test
+    void translatesExplicitSourceLanguageForSenderPreferredLanguageInRoomChat() {
+        AppUser vietnameseSender = user(senderId, "vn@example.test", "VN Sender", "vi");
+        ChatRoom mixedRoom = new ChatRoom("Mixed Room", vietnameseSender);
+        ReflectionTestUtils.setField(mixedRoom, "id", roomId);
+        when(rooms.findByIdAndMembers_Id(roomId, senderId)).thenReturn(Optional.of(mixedRoom));
+        when(engine.translate("こんにちは", "ja", "vi")).thenReturn("Xin chào");
+        AtomicReference<ChatMessage> saved = new AtomicReference<>();
+        when(messages.save(any(ChatMessage.class))).thenAnswer(invocation -> {
+            ChatMessage message = invocation.getArgument(0);
+            ReflectionTestUtils.setField(message, "id", UUID.randomUUID());
+            saved.set(message);
+            return message;
+        });
+        when(messages.findTop50ByRoom_IdOrderBySentAtDesc(roomId)).thenAnswer(invocation ->
+                saved.get() == null ? List.of() : List.of(saved.get()));
+
+        ChatMessagePayload payload = service.sendMessage(roomId, vietnameseSender, "こんにちは", true, "ja");
+
+        assertEquals("こんにちは", payload.content());
+        assertEquals("Xin chào", payload.translations().get("vi"));
+        verify(engine, times(1)).translate("こんにちは", "ja", "vi");
+    }
+
     private static AppUser user(UUID id, String email, String name, String language) {
         AppUser user = new AppUser(email, name, "hash");
         ReflectionTestUtils.setField(user, "id", id);

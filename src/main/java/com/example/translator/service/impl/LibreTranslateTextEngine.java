@@ -5,10 +5,11 @@ import com.example.translator.exception.BusinessException;
 import com.example.translator.service.ChatTranslationEngine;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -29,8 +30,10 @@ public class LibreTranslateTextEngine implements ChatTranslationEngine {
     LibreTranslateTextEngine(TranslationProperties properties, RestClient.Builder builder, boolean configureTimeouts) {
         TranslationProperties.LibreTranslate libre = properties.getLibretranslate();
         if (configureTimeouts) {
-            SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-            requestFactory.setConnectTimeout(Duration.ofMillis(libre.getConnectTimeoutMs()));
+            HttpClient httpClient = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofMillis(libre.getConnectTimeoutMs()))
+                    .build();
+            JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
             requestFactory.setReadTimeout(Duration.ofMillis(libre.getReadTimeoutMs()));
             builder.requestFactory(requestFactory);
         }

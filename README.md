@@ -35,6 +35,8 @@ The room client joins even when the browser has no microphone or camera; it publ
 | `MINIO_ENDPOINT`, `MINIO_PUBLIC_ENDPOINT` | `http://localhost:9000` | Internal API and browser-reachable presigned URL endpoint |
 | `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | MinIO development credentials | MinIO credentials |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | local LiveKit | LiveKit token signing |
+| `TRANSLATION_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GOOGLE_TRANSLATE_WEB_URL` | `mock` (`libretranslate` in Docker) | Text/chat translator (`libretranslate`, `google-web` unofficial free web endpoint for personal/testing use only, optional free-tier `gemini`, or `mock`) |
+| `STT_PROVIDER`, `WHISPER_URL`, `WHISPER_MODEL`, `WHISPER_API_KEY` | `mock` (`whisper` in Docker, `Systran/faster-whisper-small`) | Meeting/system audio speech-to-text (self-hosted Faster-Whisper or Groq Free Tier OpenAI-compatible endpoint) |
 | `WEBSOCKET_ALLOWED_ORIGINS` | `http://localhost:*` | Comma-separated allowed websocket origins |
 
 Database schema changes are managed by Flyway. Do not use the development credentials in a shared or production environment.
@@ -59,6 +61,7 @@ Main endpoints:
 | `GET` | `/api/translations/{id}` | Get owned job and available download URL |
 | `GET` | `/api/translations/{id}/download` | Redirect to a short-lived download URL |
 | `POST` | `/api/text-translations` | Translate text (`text`, `sourceLanguage`, `targetLanguage`; mock engine) |
+| `POST` | `/api/audio-translations` | Transcribe & translate captured system/tab audio chunks (`audio`, `sourceLanguage`, `targetLanguage`, optional `roomId`, `postToChat`) |
 | `GET`, `POST` | `/api/rooms` | List or create rooms |
 | `POST` | `/api/rooms/{id}/join` | Join a room |
 | `GET` | `/api/rooms/{id}/messages` | Read recent messages as a member |

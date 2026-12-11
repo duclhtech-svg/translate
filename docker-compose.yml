@@ -22,6 +22,14 @@ services:
       TRANSLATION_PROVIDER: ${TRANSLATION_PROVIDER:-libretranslate}
       LIBRETRANSLATE_URL: ${LIBRETRANSLATE_URL:-http://libretranslate:5000}
       LIBRETRANSLATE_API_KEY: ${LIBRETRANSLATE_API_KEY:-}
+      GEMINI_URL: ${GEMINI_URL:-https://generativelanguage.googleapis.com}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
+      GOOGLE_TRANSLATE_WEB_URL: ${GOOGLE_TRANSLATE_WEB_URL:-https://translate.googleapis.com}
+      STT_PROVIDER: ${STT_PROVIDER:-whisper}
+      WHISPER_URL: ${WHISPER_URL:-http://whisper:8000}
+      WHISPER_MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
+      WHISPER_API_KEY: ${WHISPER_API_KEY:-}
       WEBSOCKET_ALLOWED_ORIGINS: ${WEBSOCKET_ALLOWED_ORIGINS:-https://*.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev},http://localhost:*}
     depends_on:
       mysql:
@@ -31,6 +39,8 @@ services:
       minio:
         condition: service_healthy
       libretranslate:
+        condition: service_started
+      whisper:
         condition: service_started
     restart: unless-stopped
 
@@ -96,6 +106,19 @@ services:
       retries: 30
       start_period: 120s
 
+  whisper:
+    image: fedirz/faster-whisper-server:latest-cpu
+    environment:
+      WHISPER__MODEL: ${WHISPER_MODEL:-Systran/faster-whisper-small}
+      WHISPER__INFERENCE_DEVICE: cpu
+      WHISPER__COMPUTE_TYPE: int8
+      WHISPER__CPU_THREADS: ${WHISPER_CPU_THREADS:-4}
+      WHISPER__VAD_FILTER: "true"
+    ports:
+      - "8000:8000"
+    volumes:
+      - whisper_data:/root/.cache/huggingface
+
   livekit:
     image: livekit/livekit-server:v1.8.0
     command:
@@ -116,3 +139,4 @@ volumes:
   redis_data:
   minio_data:
   libretranslate_data:
+  whisper_data:
