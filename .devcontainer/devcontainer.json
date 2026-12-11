@@ -1,6 +1,6 @@
 {
   "name": "Lingua Codespaces",
-  "forwardPorts": [8080, 3306, 6379, 9000, 9001, 7880, 7881],
+  "forwardPorts": [8080, 9000, 7880, 7881],
   "portsAttributes": {
     "8080": {
       "label": "Lingua web app",
@@ -16,8 +16,8 @@
       "visibility": "private"
     },
     "9000": {
-      "label": "MinIO API (private)",
-      "visibility": "private"
+      "label": "MinIO API",
+      "visibility": "public"
     },
     "9001": {
       "label": "MinIO console (private)",
@@ -28,8 +28,8 @@
       "visibility": "public"
     },
     "7881": {
-      "label": "LiveKit TCP ICE (private)",
-      "visibility": "private"
+      "label": "LiveKit TCP ICE (public)",
+      "visibility": "public"
     }
   }
 }

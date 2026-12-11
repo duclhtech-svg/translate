@@ -16,7 +16,7 @@ The Compose stack starts the app, MySQL 8, Redis 7, MinIO, and LiveKit. Persiste
 
 ### GitHub Codespaces
 
-The Compose file uses the Codespaces-provided `CODESPACE_NAME` and `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN` to create the browser-facing MinIO URL. WebSocket origins allow the Codespaces forwarding domain, and the LiveKit browser client derives the signaling URL from the current `-8080` app hostname. Run `docker compose up --build` and open the forwarded 8080 port. The `.devcontainer/devcontainer.json` forwards the app, MinIO, LiveKit, MySQL, and Redis TCP ports; MySQL, Redis, and MinIO remain private.
+The Compose file uses the Codespaces-provided `CODESPACE_NAME` and `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN` to create the browser-facing MinIO URL. WebSocket origins allow the Codespaces forwarding domain, and the LiveKit browser client derives the signaling URL from the current `-8080` app hostname. Run `docker compose up --build` and open the forwarded 8080 port. The `.devcontainer/devcontainer.json` forwards the app (8080), MinIO API (9000), and LiveKit signaling/TCP ICE (7880/7881) as public ports. MySQL (3306), Redis (6379), and the MinIO console (9001) remain private.
 
 If running outside Codespaces, override `MINIO_PUBLIC_ENDPOINT` with `http://localhost:9000` (and keep `LIVEKIT_URL=ws://localhost:7880`). For an existing Codespace, use the Ports panel to forward the newly listed ports or rebuild the dev container to apply `devcontainer.json`. Docker Compose publishes LiveKit's local UDP media ports (`7882` and `50000-50100`), but Codespaces forwards TCP only; signaling can be reached, while reliable video/audio media requires LiveKit Cloud or another UDP-capable host.
 
