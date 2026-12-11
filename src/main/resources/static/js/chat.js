@@ -16,11 +16,296 @@ if (root) {
     const sourceLanguage = document.querySelector("#source-language");
     const targetLanguage = document.querySelector("#preferred-language");
     const input = document.querySelector("#chat-content");
+    const speechPreview = document.querySelector("#speech-preview");
+    const speechPreviewSource = document.querySelector("#speech-preview-source");
+    const speechPreviewText = document.querySelector("#speech-preview-text");
     const translationCache = new Map();
+    const pendingTranscripts = [];
     let translationGeneration = 0;
     let localTyping = false;
     let typingTimer;
     let remoteTypingTimer;
+    let geminiStartResolver;
+    let geminiStartRejecter;
+    let geminiStartTimer;
+    let geminiStopResolver;
+    let geminiStopRejecter;
+    let geminiStopTimer;
+    let geminiRotationTimer;
+    let geminiSessionActive = false;
+    let geminiStartAcknowledged = false;
+    let geminiRotating = false;
+    let geminiAudioDraining = false;
+    let geminiRotationToken = 0;
+    let geminiQueuedAudioBytes = 0;
+    let geminiAudioDrainTimer;
+    const geminiAudioQueue = [];
+    const geminiUnexpectedCloseTimes = [];
+    const GEMINI_ROTATE_AFTER_MS = 9 * 60 * 1000;
+    const GEMINI_AUDIO_QUEUE_LIMIT_BYTES = 1_000_000;
+    const GEMINI_RECOVERY_WINDOW_MS = 60 * 1000;
+    const GEMINI_MAX_RECOVERIES_PER_WINDOW = 3;
+
+    function publishGeminiCommand(payload) {
+        if (!stomp.connected) throw new Error("Chat is reconnecting. Gemini transcription is unavailable.");
+        stomp.publish({
+            destination: `/app/rooms/${roomId}/gemini-stt`,
+            body: JSON.stringify(payload)
+        });
+    }
+
+    function dispatchGeminiEvent(detail) {
+        document.dispatchEvent(new CustomEvent("lingua:gemini-transcription", { detail }));
+    }
+
+    function settleGeminiStop(error) {
+        window.clearTimeout(geminiStopTimer);
+        const resolve = geminiStopResolver;
+        const reject = geminiStopRejecter;
+        geminiStopResolver = undefined;
+        geminiStopRejecter = undefined;
+        if (error) reject?.(error);
+        else resolve?.();
+    }
+
+    function scheduleGeminiAudioDrain() {
+        if (geminiAudioDrainTimer || !geminiAudioDraining) return;
+        geminiAudioDrainTimer = window.setTimeout(() => {
+            geminiAudioDrainTimer = undefined;
+            if (!geminiSessionActive || !stomp.connected) return;
+            const queued = geminiAudioQueue.shift();
+            if (!queued) {
+                geminiAudioDraining = false;
+                geminiRotating = false;
+                return;
+            }
+            geminiQueuedAudioBytes -= queued.bytes;
+            try {
+                publishGeminiCommand({ type: "audio", audio: queued.audio });
+            } catch (error) {
+                dispatchGeminiEvent({ type: "error", message: error.message });
+                return;
+            }
+            scheduleGeminiAudioDrain();
+        }, 35);
+    }
+
+    function scheduleGeminiRotation() {
+        window.clearTimeout(geminiRotationTimer);
+        geminiRotationTimer = window.setTimeout(() => {
+            geminiRotationTimer = undefined;
+            void rotateGeminiTranscription();
+        }, GEMINI_ROTATE_AFTER_MS);
+    }
+
+    function handleGeminiFrame(frame) {
+        const message = JSON.parse(frame.body);
+        if (message.type === "ready") {
+            if (!geminiStartResolver) {
+                if (stomp.connected) publishGeminiCommand({ type: "stop" });
+                return;
+            }
+            window.clearTimeout(geminiStartTimer);
+            geminiSessionActive = true;
+            const rotated = geminiRotating;
+            geminiStartResolver?.();
+            geminiStartResolver = undefined;
+            geminiStartRejecter = undefined;
+            dispatchGeminiEvent({ ...message, rotated });
+            scheduleGeminiRotation();
+            if (rotated && geminiAudioQueue.length) {
+                geminiAudioDraining = true;
+                scheduleGeminiAudioDrain();
+            } else if (rotated) {
+                geminiRotating = false;
+            }
+        } else if (message.type === "connecting") {
+            geminiStartAcknowledged = true;
+            dispatchGeminiEvent(message);
+        } else if (message.type === "closed") {
+            void recoverGeminiTranscription(message);
+        } else if (message.type === "stopped") {
+            settleGeminiStop();
+        } else if (message.type === "error") {
+            window.clearTimeout(geminiStartTimer);
+            window.clearTimeout(geminiRotationTimer);
+            geminiSessionActive = false;
+            geminiStartAcknowledged = false;
+            geminiRotating = false;
+            window.clearTimeout(geminiAudioDrainTimer);
+            geminiAudioDrainTimer = undefined;
+            geminiAudioDraining = false;
+            geminiAudioQueue.length = 0;
+            geminiQueuedAudioBytes = 0;
+            settleGeminiStop(new Error(message.message || "Gemini transcription failed."));
+            geminiStartRejecter?.(new Error(message.message || "Gemini transcription failed."));
+            geminiStartResolver = undefined;
+            geminiStartRejecter = undefined;
+            dispatchGeminiEvent(message);
+        } else {
+            dispatchGeminiEvent(message);
+        }
+    }
+
+    function startGeminiTranscription() {
+        if (geminiStartResolver || geminiSessionActive) {
+            return Promise.reject(new Error("A Gemini transcription session is already active."));
+        }
+        return new Promise((resolve, reject) => {
+            geminiStartAcknowledged = false;
+            geminiStartResolver = resolve;
+            geminiStartRejecter = reject;
+            geminiStartTimer = window.setTimeout(() => {
+                geminiStartResolver = undefined;
+                geminiStartRejecter = undefined;
+                try {
+                    publishGeminiCommand({ type: "stop" });
+                } catch (error) {
+                    dispatchGeminiEvent({ type: "error", message: error.message });
+                }
+                reject(new Error(geminiStartAcknowledged
+                    ? "The app received the request, but Google did not finish Gemini setup. Verify the API key's Live API access and check server logs."
+                    : "The app did not acknowledge the Gemini request. Check the room chat WebSocket connection."));
+            }, 15000);
+            try {
+                publishGeminiCommand({ type: "start" });
+            } catch (error) {
+                window.clearTimeout(geminiStartTimer);
+                geminiStartResolver = undefined;
+                geminiStartRejecter = undefined;
+                reject(error);
+            }
+        });
+    }
+
+    async function recoverGeminiTranscription(message) {
+        if (!geminiSessionActive || !stomp.connected) {
+            dispatchGeminiEvent({
+                type: "error",
+                message: message.message || "Gemini transcription connection closed unexpectedly."
+            });
+            return;
+        }
+
+        const now = Date.now();
+        while (geminiUnexpectedCloseTimes.length &&
+                now - geminiUnexpectedCloseTimes[0] > GEMINI_RECOVERY_WINDOW_MS) {
+            geminiUnexpectedCloseTimes.shift();
+        }
+        if (geminiUnexpectedCloseTimes.length >= GEMINI_MAX_RECOVERIES_PER_WINDOW) {
+            dispatchGeminiEvent({
+                type: "error",
+                message: "Gemini transcription keeps disconnecting. Check the server connection and try again."
+            });
+            return;
+        }
+        geminiUnexpectedCloseTimes.push(now);
+
+        const recoveryToken = ++geminiRotationToken;
+        geminiSessionActive = false;
+        geminiRotating = true;
+        window.clearTimeout(geminiRotationTimer);
+        dispatchGeminiEvent({ type: "rotating" });
+        try {
+            await startGeminiTranscription();
+        } catch (error) {
+            if (recoveryToken !== geminiRotationToken) return;
+            geminiRotating = false;
+            window.clearTimeout(geminiAudioDrainTimer);
+            geminiAudioDrainTimer = undefined;
+            geminiAudioDraining = false;
+            geminiAudioQueue.length = 0;
+            geminiQueuedAudioBytes = 0;
+            dispatchGeminiEvent({
+                type: "error",
+                message: error.message || "Could not resume the Gemini transcription connection."
+            });
+        }
+    }
+
+    function sendGeminiAudio(audio) {
+        if (!stomp.connected) return false;
+        if (geminiRotating || geminiAudioDraining || geminiAudioQueue.length) {
+            const bytes = Math.floor(audio.length * 3 / 4);
+            if (geminiQueuedAudioBytes + bytes > GEMINI_AUDIO_QUEUE_LIMIT_BYTES) {
+                dispatchGeminiEvent({
+                    type: "error",
+                    message: "Gemini session handoff took too long; the audio buffer is full."
+                });
+                return false;
+            }
+            geminiAudioQueue.push({ audio, bytes });
+            geminiQueuedAudioBytes += bytes;
+            return true;
+        }
+        if (!geminiSessionActive) return false;
+        try {
+            publishGeminiCommand({ type: "audio", audio });
+            return true;
+        } catch (error) {
+            dispatchGeminiEvent({ type: "error", message: error.message });
+            return false;
+        }
+    }
+
+    async function rotateGeminiTranscription() {
+        if (!geminiSessionActive || geminiRotating || !stomp.connected) return;
+        const rotationToken = ++geminiRotationToken;
+        geminiRotating = true;
+        geminiSessionActive = false;
+        dispatchGeminiEvent({ type: "rotating" });
+        try {
+            await new Promise((resolve, reject) => {
+                geminiStopResolver = resolve;
+                geminiStopRejecter = reject;
+                geminiStopTimer = window.setTimeout(() => {
+                    settleGeminiStop(new Error("Timed out while closing the previous Gemini session."));
+                }, 5000);
+                try {
+                    publishGeminiCommand({ type: "stop" });
+                } catch (error) {
+                    settleGeminiStop(error);
+                }
+            });
+            if (rotationToken !== geminiRotationToken) return;
+            await startGeminiTranscription();
+        } catch (error) {
+            if (rotationToken !== geminiRotationToken) return;
+            geminiRotating = false;
+            geminiAudioQueue.length = 0;
+            geminiQueuedAudioBytes = 0;
+            dispatchGeminiEvent({ type: "error", message: error.message || "Could not rotate the Gemini session." });
+        }
+    }
+
+    function stopGeminiTranscription() {
+        geminiRotationToken++;
+        window.clearTimeout(geminiRotationTimer);
+        window.clearTimeout(geminiAudioDrainTimer);
+        geminiAudioDrainTimer = undefined;
+        geminiAudioQueue.length = 0;
+        geminiQueuedAudioBytes = 0;
+        geminiAudioDraining = false;
+        geminiRotating = false;
+        window.clearTimeout(geminiStartTimer);
+        const startPending = Boolean(geminiStartRejecter);
+        if (geminiStopResolver) {
+            settleGeminiStop(new Error("Gemini transcription was stopped."));
+        }
+        if (geminiStartRejecter) {
+            geminiStartRejecter(new Error("Gemini transcription was stopped."));
+            geminiStartResolver = undefined;
+            geminiStartRejecter = undefined;
+        }
+        if ((geminiSessionActive || startPending) && stomp.connected) {
+            try {
+                publishGeminiCommand({ type: "stop" });
+            } catch (error) {
+                dispatchGeminiEvent({ type: "error", message: error.message });
+            }
+        }
+        geminiSessionActive = false;
+    }
 
     function showChatStatus(message, isError = false) {
         errorBox.textContent = message;
@@ -266,16 +551,64 @@ if (root) {
         }
     }
 
+    function scrollToLatestMessage() {
+        requestAnimationFrame(() => {
+            messages.scrollTop = messages.scrollHeight;
+            requestAnimationFrame(() => {
+                messages.scrollTop = messages.scrollHeight;
+            });
+        });
+    }
+
     function appendMessage(message) {
         if (messages.querySelector(`[data-message-id="${CSS.escape(message.id)}"]`)) return;
-        const wasNearBottom = messages.scrollHeight - messages.clientHeight - messages.scrollTop < 80;
+        const isOwnMessage = message.senderId === userId;
+        const shouldStickToBottom = isOwnMessage ||
+            messages.scrollHeight - messages.clientHeight - messages.scrollTop < 80;
         document.querySelector("#empty-chat")?.remove();
         const article = createMessage(message);
         messages.append(article);
         window.lucide?.createIcons({ root: article });
-        void renderMessageLanguages(article, sourceLanguage.value, targetLanguage.value, translationGeneration);
-        if (wasNearBottom) messages.scrollTop = messages.scrollHeight;
+        const rendered = renderMessageLanguages(article, sourceLanguage.value, targetLanguage.value, translationGeneration);
+        if (shouldStickToBottom) requestAnimationFrame(() => {
+            messages.scrollTop = messages.scrollHeight;
+        });
+        if (isOwnMessage) {
+            void rendered.then(() => requestAnimationFrame(() => {
+                messages.scrollTop = messages.scrollHeight;
+            }));
+        }
         if (message.senderId === userId) showChatStatus("");
+    }
+
+    function sendMessage(content, source, target) {
+        if (!stomp.connected) {
+            showChatStatus("Chat is reconnecting. Try again when it is connected.", true);
+            return false;
+        }
+        try {
+            stomp.publish({
+                destination: `/app/rooms/${roomId}/send`,
+                body: JSON.stringify({
+                    content,
+                    sourceLanguage: source,
+                    targetLanguage: target,
+                    translateForRecipients: true
+                })
+            });
+            showChatStatus("");
+            return true;
+        } catch (error) {
+            showChatStatus(error.message || "Could not send this message.", true);
+            return false;
+        }
+    }
+
+    function sendTranscript(content, source, target) {
+        if (stomp.connected) return sendMessage(content, source, target);
+        pendingTranscripts.push({ content, source, target });
+        showChatStatus("Chat is reconnecting. Recognized text is queued for sending.");
+        return true;
     }
 
     messages.addEventListener("click", async event => {
@@ -320,18 +653,41 @@ if (root) {
                 }
                 appendMessage(message);
             });
+            stomp.subscribe("/user/queue/gemini-transcription", handleGeminiFrame);
+            while (pendingTranscripts.length) {
+                const pending = pendingTranscripts[0];
+                if (!sendMessage(pending.content, pending.source, pending.target)) break;
+                pendingTranscripts.shift();
+            }
         },
         onWebSocketClose: () => {
             setConnectionStatus(false);
             typingIndicator.classList.add("hidden");
+            if (geminiSessionActive || geminiStartRejecter || geminiRotating || geminiStopResolver) {
+                stopGeminiTranscription();
+                dispatchGeminiEvent({ type: "error", message: "Chat disconnected; Gemini transcription stopped." });
+            }
         },
         onStompError: frame => showChatStatus(frame.headers.message || "Chat connection failed.", true)
     });
     stomp.activate();
 
+    document.addEventListener("lingua:speech-transcription", event => {
+        const { active, source, text, error } = event.detail;
+        speechPreview.classList.toggle("hidden", !active && !text && !error);
+        speechPreviewSource.textContent = source || "Live transcription";
+        speechPreviewText.textContent = error || text || "Listening…";
+        speechPreviewText.classList.toggle("text-rose-600", Boolean(error));
+    });
+
     // Room navigation awaits this hook so the STOMP session closes before leaving.
     window.linguaChat = {
+        sendTranscript,
+        startGeminiTranscription,
+        sendGeminiAudio,
+        stopGeminiTranscription,
         deactivate: async () => {
+            stopGeminiTranscription();
             stopTyping();
             window.clearTimeout(remoteTypingTimer);
             translationGeneration++;
@@ -350,22 +706,10 @@ if (root) {
             showChatStatus("Chat is reconnecting. Try again when it is connected.", true);
             return;
         }
-        try {
-            stomp.publish({
-                destination: `/app/rooms/${roomId}/send`,
-                body: JSON.stringify({
-                    content,
-                    sourceLanguage: sourceLanguage.value,
-                    targetLanguage: targetLanguage.value,
-                    translateForRecipients: true
-                })
-            });
+        if (sendMessage(content, sourceLanguage.value, targetLanguage.value)) {
             stopTyping();
             input.value = "";
             input.style.height = "auto";
-            showChatStatus("");
-        } catch (error) {
-            showChatStatus(error.message || "Could not send this message.", true);
         }
     });
 
@@ -415,6 +759,7 @@ if (root) {
         button.disabled = true;
         showChatStatus("");
         try {
+            window.linguaCall?.stopTranscription?.();
             const response = await window.apiRequest(`/api/rooms/${encodeURIComponent(roomId)}/leave`, {
                 method: "POST"
             });
@@ -443,5 +788,6 @@ if (root) {
     });
 
     updateParticipantLanguages(sourceLanguage.value, targetLanguage.value);
-    void refreshTranslations();
+    scrollToLatestMessage();
+    void refreshTranslations().then(scrollToLatestMessage);
 }

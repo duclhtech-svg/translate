@@ -51,6 +51,8 @@ livekit:
   api-key: ${LIVEKIT_API_KEY:devkey}
   api-secret: ${LIVEKIT_API_SECRET:secret}
 app:
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
   translation:
     google-apps-script:
       url: ${GOOGLE_APPS_SCRIPT_URL:}

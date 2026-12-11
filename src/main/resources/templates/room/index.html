@@ -48,13 +48,52 @@
                     </select>
                 </label>
             </div>
+            <button id="room-settings-button" type="button" class="icon-button !h-9 !w-9 border border-slate-200 bg-white"
+                    aria-label="Room settings" title="Room settings">
+                <i data-lucide="settings" class="h-4 w-4"></i>
+            </button>
             <button id="leave-room" type="button" class="button-danger !min-h-9 !px-2.5 !py-1.5 text-xs sm:!px-3">
                 <i data-lucide="log-out" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Leave room</span>
             </button>
         </div>
     </header>
 
-    <div id="chat-app" th:attr="data-room-id=${room.id},data-user-id=${user.id},data-user-name=${user.displayName},data-own-language=${ownLanguage},data-other-language=${otherLanguage},data-language-a=${room.languageA},data-language-b=${room.languageB}"
+    <dialog id="room-settings" class="m-auto max-h-[calc(100vh_-_2rem)] w-[calc(100vw_-_2rem)] max-w-lg overflow-y-auto rounded-2xl border border-slate-200 p-0 shadow-2xl backdrop:bg-slate-950/40">
+        <form method="dialog" class="p-5 sm:p-6">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-950">Room settings</h2>
+                    <p class="mt-1 text-xs leading-5 text-slate-500">Choose how live speech is transcribed. This applies to the next transcription.</p>
+                </div>
+                <button type="submit" class="icon-button !h-8 !w-8" aria-label="Close settings">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </div>
+            <label class="mt-5 flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-3.5">
+                <span>
+                    <span class="block text-sm font-medium text-slate-800">Gemini Smart transcription</span>
+                    <span class="mt-1 block text-xs leading-5 text-slate-500">Improves punctuation and sentence formatting.</span>
+                </span>
+                <input id="gemini-stt-toggle" type="checkbox" role="switch"
+                       class="h-5 w-9 shrink-0 accent-indigo-600"
+                       th:disabled="${not geminiConfigured}">
+            </label>
+            <p class="mt-3 text-xs leading-5 text-amber-800">
+                When enabled, microphone or shared-system audio is sent to Google Gemini for transcription.
+                Google usage charges may apply, and free-tier data may be used to improve Google products.
+                Your API key stays on this server. Live sessions are limited to 10 minutes; start a new transcription to continue.
+            </p>
+            <p id="gemini-settings-status" class="mt-2 text-xs leading-5 text-slate-500"
+               th:classappend="${geminiConfigured} ? 'hidden'">
+                Gemini is unavailable until the server is configured with GEMINI_API_KEY and restarted.
+            </p>
+            <div class="mt-5 flex justify-end">
+                <button type="submit" class="button-secondary !min-h-9 !px-3 !py-1.5 text-xs">Done</button>
+            </div>
+        </form>
+    </dialog>
+
+    <div id="chat-app" th:attr="data-room-id=${room.id},data-user-id=${user.id},data-user-name=${user.displayName},data-own-language=${ownLanguage},data-other-language=${otherLanguage},data-language-a=${room.languageA},data-language-b=${room.languageB},data-gemini-stt-configured=${geminiConfigured}"
          class="room-workspace grid min-h-0 flex-1 grid-cols-1 gap-4 p-3 lg:grid-cols-12 lg:p-4">
         <aside id="room-sidebar" class="room-call-column flex min-h-0 flex-col gap-3 lg:col-span-7" aria-label="Call and participants">
             <section id="participants-panel" class="surface-card shrink-0 overflow-hidden" aria-labelledby="participants-title">
@@ -128,14 +167,20 @@
 
         <section id="conversation-panel" class="surface-card flex min-h-0 flex-col overflow-hidden" aria-labelledby="conversation-title">
             <div class="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
-                <div class="min-w-0">
-                    <h2 id="conversation-title" class="section-title">Conversation</h2>
-                    <p class="hidden text-[11px] text-slate-400 sm:block">Your language first, your partner’s below.</p>
-                    <div class="room-chat-feedback" aria-live="polite">
-                        <p id="typing-indicator" class="hidden truncate text-xs font-medium text-indigo-600" role="status"></p>
-                        <p id="chat-error" class="hidden truncate text-xs text-rose-600" role="status"></p>
+                <div class="flex min-w-0 items-center gap-2">
+                    <div class="min-w-0">
+                        <h2 id="conversation-title" class="section-title">Conversation</h2>
+                        <p class="hidden text-[11px] text-slate-400 sm:block">Your language first, your partner’s below.</p>
+                        <div class="room-chat-feedback" aria-live="polite">
+                            <p id="typing-indicator" class="hidden truncate text-xs font-medium text-indigo-600" role="status"></p>
+                            <p id="chat-error" class="hidden truncate text-xs text-rose-600" role="status"></p>
+                        </div>
                     </div>
                 </div>
+                <button id="translate-system-audio" type="button" class="button-secondary hidden shrink-0 !min-h-9 !px-2.5 !py-1.5 text-xs"
+                        aria-pressed="false" title="Select a screen or tab and enable audio; only its audio is used for transcription">
+                    <i data-lucide="audio-lines" class="h-4 w-4"></i><span class="hidden sm:inline">Translate system audio</span>
+                </button>
             </div>
 
             <div id="chat-messages" class="chat-messages min-h-0 flex-1 overflow-y-auto px-3 py-2 sm:px-4" aria-live="polite" aria-relevant="additions">
@@ -188,10 +233,23 @@
             </div>
 
             <div class="shrink-0 border-t border-slate-100 bg-white p-3 sm:p-4">
+                <div id="speech-preview" class="mb-2 hidden rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2" role="status" aria-live="polite">
+                    <div class="flex items-center gap-1.5 text-[10px] font-semibold text-indigo-700">
+                        <i data-lucide="audio-lines" class="h-3.5 w-3.5"></i><span id="speech-preview-source">Live transcription</span>
+                    </div>
+                    <p id="speech-preview-text" class="mt-1 max-h-20 overflow-y-auto whitespace-pre-wrap break-words text-xs leading-5 text-slate-700"></p>
+                </div>
+                <p id="speech-recognition-note" class="mb-2 hidden text-[10px] leading-4 text-slate-400 sm:block">
+                    Speech recognition is provided by your browser and may use its online speech service.
+                </p>
                 <form id="chat-form" class="composer flex items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2 focus-within:border-indigo-300 focus-within:ring-4 focus-within:ring-indigo-100/70">
                     <label class="sr-only" for="chat-content">Your message</label>
                     <textarea id="chat-content" class="min-h-10 max-h-36 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm leading-5 text-slate-800 outline-none placeholder:text-slate-400 focus:ring-0"
                               maxlength="4000" rows="1" placeholder="Write in any language…" required></textarea>
+                    <button id="translate-speech" type="button" class="button-secondary hidden h-10 shrink-0 !rounded-xl !px-2.5 text-xs"
+                            aria-pressed="false" title="Translate speech from your microphone">
+                        <i data-lucide="mic" class="h-4 w-4"></i><span class="hidden sm:inline">Translate speech</span>
+                    </button>
                     <button class="button-primary h-10 shrink-0 !rounded-xl !px-3" type="submit" aria-label="Send message">
                         <i data-lucide="send" class="h-4 w-4"></i><span class="hidden sm:inline">Send</span>
                     </button>

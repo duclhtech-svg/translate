@@ -11,6 +11,7 @@ import java.util.concurrent.Executor;
 @EnableConfigurationProperties({
         MinioProperties.class,
         LiveKitProperties.class,
+        GeminiProperties.class,
         ChatProperties.class,
         GoogleAppsScriptProperties.class
 })

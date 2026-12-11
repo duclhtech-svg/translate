@@ -35,6 +35,7 @@ The room client joins even when the browser has no microphone or camera; it publ
 | `MINIO_ENDPOINT`, `MINIO_PUBLIC_ENDPOINT` | `http://localhost:9000` | Internal API and browser-reachable presigned URL endpoint |
 | `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | MinIO development credentials | MinIO credentials |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | local LiveKit | LiveKit token signing |
+| `GEMINI_API_KEY` | unset | Optional server-side key for Gemini Live Smart transcription |
 | `GOOGLE_APPS_SCRIPT_URL` | unset | Deployed Apps Script web app `/exec` URL |
 | `GOOGLE_APPS_SCRIPT_TOKEN` | unset | Must match the script's `TRANSLATION_API_TOKEN` property |
 | `WEBSOCKET_ALLOWED_ORIGINS` | `http://localhost:*` | Comma-separated allowed websocket origins |
@@ -47,6 +48,7 @@ Database schema changes are managed by Flyway. Do not use the development creden
 - Document upload and asynchronous jobs (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`); raw and translated objects use separate MinIO buckets. Completed downloads use 15-minute presigned URLs.
 - Room create/list/join/leave, authenticated two-person room membership, chat history and Redis Pub/Sub fan-out to each Spring instance. A room stores its language pair; the creator starts on the first language and the partner starts on the reverse direction. Recent messages are cached in Redis. Each message retains its source language and is displayed in both room languages, ordered for each participant. Room chat, participant/call panels, and remote screen shares support fullscreen viewing.
 - LiveKit access tokens are issued only to room members; the room view can join/leave calls and render local/remote tracks.
+- In a LiveKit room, browser speech recognition can transcribe the enabled microphone or audio from a selected screen/tab. Interim text appears live; recognized text is sent and translated after 2.5 seconds of silence, at a sentence boundary around 35 whitespace-separated tokens (Vietnamese syllables), and no later than 60 tokens or 500 characters. If the browser omits punctuation, the client adds commas between finalized recognition segments/chunks and a period when a speech segment ends; letters after commas are lowercased for natural sentence continuation. Room settings can opt into Gemini Live Smart transcription instead. That option is off by default; when enabled, microphone or selected system audio is relayed through the authenticated app server to Google. Usage charges may apply, and Google's free-tier data-use terms may allow data to improve its products. The Gemini API key stays server-side. Configure `GEMINI_API_KEY` in the app environment and restart the app to enable the toggle. Gemini live sessions are limited to 10 minutes; the client proactively starts a replacement after 9 minutes, briefly queues audio during the handoff, and automatically retries an unexpected upstream disconnect while preserving queued audio. Gemini audio is not published as call audio. The browser recognizer may also process audio online; system audio capture requires a browser that supports screen/tab audio sharing. For system audio translation, the selected screen video is shared with the call while its captured audio is used for transcription.
 - REST endpoints use JSON and Spring Problem Details for API errors. CSRF protection remains enabled except for the SockJS transport endpoint; STOMP room subscriptions and message sends are checked against authenticated membership.
 
 The Thymeleaf interface is split into `/` (workspace), `/translate/text`, `/translate/document`, and `/rooms`; individual room conversations are available at `/rooms/{id}`. Text, chat, and TXT document translations use the configured Google Apps Script web app.
@@ -68,6 +70,7 @@ Main endpoints:
 | `POST` | `/api/livekit/token?roomId={id}` | Generate a room-member LiveKit token |
 | `POST` | `/api/users/me/language` | Update recipient translation language |
 | STOMP | `/app/rooms/{id}/send` | Send a message (`content`, optional `sourceLanguage`, `targetLanguage`, `translateForRecipients`) |
+| STOMP | `/app/rooms/{id}/gemini-stt` | Authenticated start/audio/stop relay for optional Gemini transcription |
 | STOMP | `/topic/rooms/{id}` | Subscribe to messages as a room member |
 
 ## Translation providers

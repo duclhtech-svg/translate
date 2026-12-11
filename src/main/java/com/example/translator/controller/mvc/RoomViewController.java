@@ -1,6 +1,7 @@
 package com.example.translator.controller.mvc;
 
 import com.example.translator.controller.api.CurrentUserResolver;
+import com.example.translator.config.GeminiProperties;
 import com.example.translator.service.ChatService;
 import com.example.translator.util.LanguageCatalog;
 import org.springframework.security.core.Authentication;
@@ -14,9 +15,11 @@ import java.util.UUID;
 public class RoomViewController {
     private final ChatService chat;
     private final CurrentUserResolver currentUser;
-    public RoomViewController(ChatService chat, CurrentUserResolver currentUser) {
+    private final GeminiProperties gemini;
+    public RoomViewController(ChatService chat, CurrentUserResolver currentUser, GeminiProperties gemini) {
         this.chat = chat;
         this.currentUser = currentUser;
+        this.gemini = gemini;
     }
 
     @GetMapping("/rooms/{roomId}")
@@ -29,6 +32,7 @@ public class RoomViewController {
         model.addAttribute("languages", LanguageCatalog.all());
         model.addAttribute("ownLanguage", room.getLanguageForMember(user.getId()));
         model.addAttribute("otherLanguage", room.getOtherLanguageForMember(user.getId()));
+        model.addAttribute("geminiConfigured", gemini.isConfigured());
         model.addAttribute("activePage", "rooms");
         model.addAttribute("hideSiteHeader", true);
         return "room/index";
