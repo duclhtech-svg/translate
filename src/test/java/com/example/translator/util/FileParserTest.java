@@ -18,10 +18,15 @@ class FileParserTest {
     }
 
     @Test
+    void acceptsDocumentFormats() {
+        assertDoesNotThrow(() -> FileParser.requireSupported("report.pdf"));
+        assertDoesNotThrow(() -> FileParser.requireSupported("contract.DOCX"));
+        assertDoesNotThrow(() -> FileParser.requireSupported("budget.xlsx"));
+    }
+
+    @Test
     void rejectsUnsupportedExtension() {
         assertThrows(BusinessException.class, () -> FileParser.requireSupported("payload.exe"));
-        assertThrows(BusinessException.class, () -> FileParser.requireSupported("contract.docx"));
-        assertThrows(BusinessException.class, () -> FileParser.requireSupported("scan.pdf"));
         assertThrows(BusinessException.class, () -> FileParser.requireSupported("no-extension"));
     }
 }

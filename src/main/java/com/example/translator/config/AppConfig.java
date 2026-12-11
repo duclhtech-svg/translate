@@ -21,12 +21,6 @@ public class AppConfig {
                 .credentials(properties.getAccessKey(), properties.getSecretKey()).build();
     }
 
-    @Bean
-    MinioClient minioPresignClient(MinioProperties properties) {
-        return MinioClient.builder().endpoint(properties.getPublicEndpoint())
-                .credentials(properties.getAccessKey(), properties.getSecretKey()).build();
-    }
-
     @Bean(name = "translationExecutor")
     Executor translationExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();

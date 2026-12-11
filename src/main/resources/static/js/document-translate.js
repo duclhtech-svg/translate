@@ -17,6 +17,10 @@ if (documentForm) {
         };
         badge.className = styles[normalized] || styles.PENDING;
         badge.textContent = normalized.charAt(0) + normalized.slice(1).toLowerCase();
+        const deleteButton = article.querySelector("[data-delete-job]");
+        if (deleteButton) {
+            deleteButton.disabled = normalized === "PENDING" || normalized === "PROCESSING";
+        }
         let link = article.querySelector("[data-download-link]");
         if (normalized === "COMPLETED" && !link) {
             link = document.createElement("a");
@@ -24,7 +28,8 @@ if (documentForm) {
             link.dataset.downloadLink = "";
             link.innerHTML = '<i data-lucide="download" class="h-4 w-4"></i><span>Download</span>';
             link.href = `/api/translations/${encodeURIComponent(article.dataset.jobId)}/download`;
-            article.querySelector(".flex.shrink-0")?.append(link);
+            const actions = article.querySelector(".flex.shrink-0");
+            actions?.insertBefore(link, article.querySelector("[data-delete-job]"));
             window.lucide?.createIcons();
         } else if (normalized !== "COMPLETED") {
             link?.remove();
@@ -56,6 +61,14 @@ if (documentForm) {
         const badge = document.createElement("span");
         badge.dataset.jobStatus = "";
         actions.append(badge);
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.dataset.deleteJob = "";
+        deleteButton.className = "button-secondary !px-3 !py-2 text-rose-600";
+        deleteButton.setAttribute("aria-label", "Delete translation from server");
+        deleteButton.title = "Delete translation from server";
+        deleteButton.innerHTML = '<i data-lucide="trash-2" class="h-4 w-4"></i>';
+        actions.append(deleteButton);
         article.append(details, actions);
         jobs.prepend(article);
         setJobStatus(article, job.status);
@@ -75,6 +88,39 @@ if (documentForm) {
         return translations.some(job => job.status === "PENDING" || job.status === "PROCESSING");
     }
 
+    jobs.addEventListener("click", async event => {
+        const button = event.target.closest("[data-delete-job]");
+        if (!button || button.disabled) return;
+        const article = button.closest("[data-job-id]");
+        if (!article || !window.confirm("Delete this translation and its files from the server? Downloaded copies on your device will not be affected.")) {
+            return;
+        }
+        button.disabled = true;
+        try {
+            const response = await window.apiRequest(`/api/translations/${encodeURIComponent(article.dataset.jobId)}`, {
+                method: "DELETE"
+            });
+            if (!response.ok) throw new Error(await window.readProblem(response));
+            article.remove();
+            if (!jobs.querySelector("[data-job-id]")) {
+                const emptyState = document.createElement("div");
+                emptyState.className = "empty-state px-6 py-14 text-center";
+                const title = document.createElement("p");
+                title.className = "text-sm font-semibold text-slate-700";
+                title.textContent = "No documents yet";
+                const description = document.createElement("p");
+                description.className = "mt-1 text-sm text-slate-500";
+                description.textContent = "Your translation jobs will show up here.";
+                emptyState.append(title, description);
+                jobs.append(emptyState);
+            }
+            status.textContent = "Translation and server files deleted.";
+        } catch (error) {
+            status.textContent = `Could not delete translation: ${error.message}`;
+            button.disabled = false;
+        }
+    });
+
     documentForm.addEventListener("submit", async event => {
         event.preventDefault();
         const file = fileInput.files?.[0];
@@ -87,8 +133,8 @@ if (documentForm) {
             return;
         }
         const extension = file.name.split(".").pop()?.toLowerCase();
-        if (!["txt", "docx", "pdf"].includes(extension)) {
-            status.textContent = "Choose a .txt, .docx, or .pdf file.";
+        if (!["txt", "docx", "pdf", "xlsx"].includes(extension)) {
+            status.textContent = "Choose a .txt, .pdf, .docx, or .xlsx file.";
             return;
         }
         submit.disabled = true;

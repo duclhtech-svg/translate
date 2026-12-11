@@ -15,7 +15,6 @@ services:
       MINIO_ENDPOINT: http://minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
-      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-https://${CODESPACE_NAME:-localhost}-9000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}}
       LIVEKIT_URL: ${LIVEKIT_URL:-wss://${CODESPACE_NAME:-localhost}-7880.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-lingua-local-livekit-secret-key-32-chars}

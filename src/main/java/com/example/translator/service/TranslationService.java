@@ -10,5 +10,6 @@ public interface TranslationService {
     TranslationJob submit(AppUser owner, MultipartFile file, String sourceLanguage, String targetLanguage);
     List<TranslationJob> findForUser(AppUser owner);
     TranslationJob findOwned(UUID jobId, AppUser owner);
-    String downloadUrl(TranslationJob job);
+    byte[] download(TranslationJob job);
+    void delete(UUID jobId, AppUser owner);
 }

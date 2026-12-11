@@ -6,11 +6,14 @@ import com.example.translator.service.TranslationService;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 
@@ -40,21 +43,36 @@ public class FileApiController {
     public List<TranslationResponse> list(Authentication authentication) {
         AppUser user = currentUser.get(authentication);
         return translations.findForUser(user).stream()
-                .map(job -> TranslationResponse.from(job, job.getTranslatedObjectKey() == null ? null : translations.downloadUrl(job)))
+                .map(job -> TranslationResponse.from(job, job.getTranslatedObjectKey() == null
+                        ? null : downloadPath(job.getId())))
                 .toList();
     }
 
     @GetMapping("/{jobId}")
     public TranslationResponse get(Authentication authentication, @PathVariable UUID jobId) {
         var job = translations.findOwned(jobId, currentUser.get(authentication));
-        return TranslationResponse.from(job, job.getTranslatedObjectKey() == null ? null : translations.downloadUrl(job));
+        return TranslationResponse.from(job, job.getTranslatedObjectKey() == null ? null : downloadPath(jobId));
     }
 
     @GetMapping("/{jobId}/download")
-    public ResponseEntity<Void> download(Authentication authentication, @PathVariable UUID jobId) {
+    public ResponseEntity<byte[]> download(Authentication authentication, @PathVariable UUID jobId) {
         var job = translations.findOwned(jobId, currentUser.get(authentication));
-        return ResponseEntity.status(HttpStatus.FOUND)
-                .header(HttpHeaders.LOCATION, translations.downloadUrl(job))
-                .build();
+        MediaType contentType = MediaTypeFactory.getMediaType(job.getOriginalFilename())
+                .orElse(MediaType.APPLICATION_OCTET_STREAM);
+        return ResponseEntity.ok()
+                .contentType(contentType)
+                .header(HttpHeaders.CONTENT_DISPOSITION, org.springframework.http.ContentDisposition
+                        .attachment().filename(job.getOriginalFilename(), StandardCharsets.UTF_8).build().toString())
+                .body(translations.download(job));
+    }
+
+    @DeleteMapping("/{jobId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(Authentication authentication, @PathVariable UUID jobId) {
+        translations.delete(jobId, currentUser.get(authentication));
+    }
+
+    private String downloadPath(UUID jobId) {
+        return "/api/translations/" + jobId + "/download";
     }
 }

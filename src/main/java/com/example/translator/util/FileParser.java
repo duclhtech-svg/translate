@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Set;
 
 public final class FileParser {
-    private static final Set<String> SUPPORTED_EXTENSIONS = Set.of("txt");
+    private static final Set<String> SUPPORTED_EXTENSIONS = Set.of("txt", "pdf", "docx", "xlsx");
 
     private FileParser() {}
 
@@ -26,7 +26,7 @@ public final class FileParser {
         int dot = filename.lastIndexOf('.');
         String extension = dot < 0 ? "" : filename.substring(dot + 1).toLowerCase(Locale.ROOT);
         if (!SUPPORTED_EXTENSIONS.contains(extension)) {
-            throw new BusinessException("Only .txt files are supported");
+            throw new BusinessException("Only .txt, .pdf, .docx, and .xlsx files are supported");
         }
     }
 }

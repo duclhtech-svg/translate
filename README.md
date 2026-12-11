@@ -18,7 +18,7 @@ The Compose stack starts the app, MySQL 8, Redis 7, MinIO, and LiveKit. Persiste
 
 The Compose file uses the Codespaces-provided `CODESPACE_NAME` and `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN` to create the browser-facing MinIO URL. WebSocket origins allow the Codespaces forwarding domain, and the LiveKit browser client derives the signaling URL from the current `-8080` app hostname. Run `docker compose up --build` and open the forwarded 8080 port. The `.devcontainer/devcontainer.json` forwards the app, MinIO, LiveKit, MySQL, and Redis TCP ports; MySQL, Redis, and MinIO remain private.
 
-If running outside Codespaces, override `MINIO_PUBLIC_ENDPOINT` with `http://localhost:9000` (and keep `LIVEKIT_URL=ws://localhost:7880`). For an existing Codespace, use the Ports panel to forward the newly listed ports or rebuild the dev container to apply `devcontainer.json`. Docker Compose publishes LiveKit's local UDP media ports (`7882` and `50000-50100`), but Codespaces forwards TCP only; signaling can be reached, while reliable video/audio media requires LiveKit Cloud or another UDP-capable host.
+If running outside Codespaces, keep `LIVEKIT_URL=ws://localhost:7880`. For an existing Codespace, use the Ports panel to forward the newly listed ports or rebuild the dev container to apply `devcontainer.json`. Docker Compose publishes LiveKit's local UDP media ports (`7882` and `50000-50100`), but Codespaces forwards TCP only; signaling can be reached, while reliable video/audio media requires LiveKit Cloud or another UDP-capable host.
 
 The room client joins even when the browser has no microphone or camera; it publishes whichever local tracks are available and shows a warning for unavailable devices. Once connected, microphone, camera, and screen-share controls stay visible; screen sharing does not require a camera or microphone.
 
@@ -32,7 +32,7 @@ The room client joins even when the browser has no microphone or camera; it publ
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | `localhost`, `3306`, `translator` | MySQL connection |
 | `DB_USERNAME`, `DB_PASSWORD` | `translator`, local-only password | MySQL credentials |
 | `REDIS_HOST`, `REDIS_PORT` | `localhost`, `6379` | Redis connection |
-| `MINIO_ENDPOINT`, `MINIO_PUBLIC_ENDPOINT` | `http://localhost:9000` | Internal API and browser-reachable presigned URL endpoint |
+| `MINIO_ENDPOINT` | `http://localhost:9000` | Internal MinIO API endpoint used for storage and downloads |
 | `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` | MinIO development credentials | MinIO credentials |
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | local LiveKit | LiveKit token signing |
 | `GOOGLE_APPS_SCRIPT_URL` | unset | Deployed Apps Script web app `/exec` URL |
@@ -44,12 +44,12 @@ Database schema changes are managed by Flyway. Do not use the development creden
 ## Features and API
 
 - Session-backed form authentication, Redis HTTP sessions, account registration and language preference.
-- Document upload and asynchronous jobs (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`); raw and translated objects use separate MinIO buckets. Completed downloads use 15-minute presigned URLs.
+- Document upload and asynchronous jobs (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`); raw and translated objects use separate MinIO buckets. Completed downloads are served through the authenticated application API.
 - Room create/list/join, authenticated room membership, chat history and Redis Pub/Sub fan-out to each Spring instance. Recent messages are cached in Redis.
 - LiveKit access tokens are issued only to room members; the room view can join/leave calls and render local/remote tracks.
 - REST endpoints use JSON and Spring Problem Details for API errors. CSRF protection remains enabled except for the SockJS transport endpoint; STOMP room subscriptions and message sends are checked against authenticated membership.
 
-The Thymeleaf interface is split into `/` (workspace), `/translate/text`, `/translate/document`, and `/rooms`; individual room conversations are available at `/rooms/{id}`. Text, chat, and TXT document translations use the configured Google Apps Script web app.
+The Thymeleaf interface is split into `/` (workspace), `/translate/text`, `/translate/document`, and `/rooms`; individual room conversations are available at `/rooms/{id}`. Text, chat, and TXT, PDF, DOCX, and XLSX document translations use the configured Google Apps Script web app.
 
 Main endpoints:
 
@@ -59,7 +59,8 @@ Main endpoints:
 | `POST` | `/api/translations` | Multipart upload (`file`, `sourceLanguage`, `targetLanguage`) |
 | `GET` | `/api/translations` | List current user's jobs |
 | `GET` | `/api/translations/{id}` | Get owned job and available download URL |
-| `GET` | `/api/translations/{id}/download` | Redirect to a short-lived download URL |
+| `GET` | `/api/translations/{id}/download` | Download the owned translated file |
+| `DELETE` | `/api/translations/{id}` | Delete an owned completed/failed job and its server-side files |
 | `POST` | `/api/text-translations` | Translate text (`text`, `sourceLanguage`, `targetLanguage`) |
 | `GET`, `POST` | `/api/rooms` | List or create rooms |
 | `POST` | `/api/rooms/{id}/join` | Join a room |
@@ -71,7 +72,7 @@ Main endpoints:
 
 ## Translation providers
 
-Text, chat, and TXT document translation call the Google Apps Script web app in `google-apps-script-translation.gs`. Deploy the script as a web app, set its `TRANSLATION_API_TOKEN` Script Property, and configure the same token plus the deployed `/exec` URL through `GOOGLE_APPS_SCRIPT_TOKEN` and `GOOGLE_APPS_SCRIPT_URL`. DOCX and PDF uploads are not supported because this script accepts plain text only. Calls are split into batches within the script's 20,000-character request limit.
+Text, chat, and TXT, PDF, DOCX, and XLSX document translation call the Google Apps Script web app in `google-apps-script-translation.gs`. Deploy the script as a web app, set its `TRANSLATION_API_TOKEN` Script Property, and configure the same token plus the deployed `/exec` URL through `GOOGLE_APPS_SCRIPT_TOKEN` and `GOOGLE_APPS_SCRIPT_URL`. PDF output is rebuilt from extracted text, while DOCX and XLSX preserve their document structure. Calls are split into batches within the script's 20,000-character request limit.
 
 ## Project layout
 

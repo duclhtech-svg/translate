@@ -2,6 +2,7 @@ package com.example.translator.service.impl;
 
 import com.example.translator.entity.AppUser;
 import com.example.translator.entity.TranslationJob;
+import com.example.translator.entity.TranslationStatus;
 import com.example.translator.exception.BusinessException;
 import com.example.translator.exception.ResourceNotFoundException;
 import com.example.translator.repository.TranslationJobRepository;
@@ -79,8 +80,23 @@ public class TranslationServiceImpl implements TranslationService {
     }
 
     @Override
-    public String downloadUrl(TranslationJob job) {
+    public byte[] download(TranslationJob job) {
         if (job.getTranslatedObjectKey() == null) throw new BusinessException("Translation is not complete");
-        return storage.createDownloadUrl(job.getTranslatedObjectKey());
+        return storage.readTranslated(job.getTranslatedObjectKey());
+    }
+
+    @Override
+    @Transactional
+    public void delete(UUID jobId, AppUser owner) {
+        TranslationJob job = jobs.findOwnedForUpdate(jobId, owner.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Translation job not found"));
+        if (job.getStatus() == TranslationStatus.PENDING || job.getStatus() == TranslationStatus.PROCESSING) {
+            throw new BusinessException("Cannot delete a translation while it is pending or processing");
+        }
+        if (job.getTranslatedObjectKey() != null) {
+            storage.deleteTranslated(job.getTranslatedObjectKey());
+        }
+        storage.deleteRaw(job.getRawObjectKey());
+        jobs.delete(job);
     }
 }
