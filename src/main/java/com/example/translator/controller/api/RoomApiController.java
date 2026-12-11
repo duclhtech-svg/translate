@@ -29,18 +29,26 @@ public class RoomApiController {
 
     @GetMapping("/discover")
     public List<RoomResponse> discover() {
-        return chat.discoverRooms().stream().map(RoomResponse::from).toList();
+        return chat.discoverRooms().stream().filter(room -> room.getMembers().size() < 2)
+                .map(RoomResponse::from).toList();
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public RoomResponse create(Authentication authentication, @Valid @RequestBody CreateRoomRequest request) {
-        return RoomResponse.from(chat.createRoom(request.name(), currentUser.get(authentication)));
+        return RoomResponse.from(chat.createRoom(request.name(), currentUser.get(authentication),
+                request.languageA(), request.languageB()));
     }
 
     @PostMapping("/{roomId}/join")
     public RoomResponse join(Authentication authentication, @PathVariable UUID roomId) {
         return RoomResponse.from(chat.joinRoom(roomId, currentUser.get(authentication)));
+    }
+
+    @PostMapping("/{roomId}/leave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void leave(Authentication authentication, @PathVariable UUID roomId) {
+        chat.leaveRoom(roomId, currentUser.get(authentication));
     }
 
     @GetMapping("/{roomId}/messages")

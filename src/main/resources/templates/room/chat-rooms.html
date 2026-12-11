@@ -3,53 +3,95 @@
       layout:decorate="~{layouts/base}">
 <head><title>Chat rooms</title></head>
 <body>
-<section layout:fragment="content" class="space-y-8">
-    <header class="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+<section layout:fragment="content" class="space-y-6">
+    <header class="space-y-4">
         <div>
             <p class="eyebrow">REAL-TIME COMMUNICATION</p>
             <h1 class="mt-2 text-3xl font-semibold tracking-tight text-slate-950">Chat rooms</h1>
             <p class="mt-2 text-sm leading-6 text-slate-500">Bring people together, even when they speak different languages.</p>
         </div>
-        <div class="flex flex-col gap-2 sm:flex-row">
-            <form id="create-room-form" class="flex gap-2">
-                <label class="sr-only" for="new-room-name">New room name</label>
-                <input class="input-field min-w-0 sm:w-56" id="new-room-name" name="name" maxlength="100" placeholder="Name a new room" required>
-                <button class="button-primary shrink-0" type="submit"><i data-lucide="plus" class="h-4 w-4"></i><span>Create</span></button>
+        <div class="grid items-stretch gap-4 lg:grid-cols-12">
+            <form id="create-room-form" class="grid h-full content-between gap-3 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-7">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-sm font-semibold text-slate-800">Create a room</h2>
+                        <p class="mt-0.5 text-xs text-slate-400">Choose both conversation languages.</p>
+                    </div>
+                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600"><i data-lucide="plus" class="h-4 w-4"></i></span>
+                </div>
+                <div class="flex gap-2">
+                    <label class="sr-only" for="new-room-name">New room name</label>
+                    <input class="input-field min-w-0 flex-1" id="new-room-name" name="name" maxlength="100" placeholder="Name a new room" required>
+                    <button class="button-primary shrink-0" type="submit"><i data-lucide="plus" class="h-4 w-4"></i><span>Create</span></button>
+                </div>
+                <div class="grid grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)] items-end gap-2">
+                    <label class="min-w-0">
+                        <span class="mb-1 block text-[10px] font-bold uppercase tracking-[.1em] text-slate-400">Your language</span>
+                        <select id="new-room-language-a" name="languageA" class="language-select !min-h-9 !w-full !min-w-0 !rounded-lg !border !border-slate-200 !bg-white !px-2 !py-1.5 !text-xs" required>
+                            <option th:each="language : ${languages}" th:value="${language.code}"
+                                    th:selected="${language.code == defaultLanguageA}" th:text="${language.name}">Vietnamese</option>
+                        </select>
+                    </label>
+                    <button id="swap-room-languages" type="button" class="icon-button !h-9 !w-9 self-end border border-slate-200 bg-white"
+                            aria-label="Swap room languages" title="Swap room languages"><i data-lucide="arrow-left-right" class="h-4 w-4"></i></button>
+                    <label class="min-w-0">
+                        <span class="mb-1 block text-[10px] font-bold uppercase tracking-[.1em] text-slate-400">Partner language</span>
+                        <select id="new-room-language-b" name="languageB" class="language-select !min-h-9 !w-full !min-w-0 !rounded-lg !border !border-slate-200 !bg-white !px-2 !py-1.5 !text-xs" required>
+                            <option th:each="language : ${languages}" th:value="${language.code}"
+                                    th:selected="${language.code == defaultLanguageB}" th:text="${language.name}">Japanese</option>
+                        </select>
+                    </label>
+                </div>
+                <p class="text-[11px] text-slate-400">Your partner will enter with the language direction reversed.</p>
             </form>
-            <form id="join-room-form" class="flex gap-2">
-                <label class="sr-only" for="room-id">Room ID</label>
-                <input class="input-field min-w-0 sm:w-56" id="room-id" name="roomId" placeholder="Paste a room ID" required>
-                <button class="button-secondary shrink-0" type="submit"><i data-lucide="log-in" class="h-4 w-4"></i><span>Join</span></button>
+            <form id="join-room-form" class="flex h-full flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-5">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-sm font-semibold text-slate-800">Join a room</h2>
+                        <p class="mt-0.5 text-xs text-slate-400">Enter a room ID shared with you.</p>
+                    </div>
+                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-600"><i data-lucide="door-open" class="h-4 w-4"></i></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="sr-only" for="room-id">Room ID</label>
+                    <input class="input-field h-11 min-w-0 !min-h-0 flex-1" id="room-id" name="roomId" placeholder="Paste a room ID" required>
+                    <button class="button-secondary h-11 shrink-0 !min-h-0" type="submit"><i data-lucide="log-in" class="h-4 w-4"></i><span>Join</span></button>
+                </div>
             </form>
         </div>
     </header>
 
-    <div class="relative max-w-md">
-        <i data-lucide="search" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-        <input id="room-search" class="input-field pl-10" type="search" placeholder="Search rooms…" autocomplete="off">
-    </div>
-
     <section aria-labelledby="my-rooms-heading">
-        <div class="mb-4 flex items-center justify-between">
+        <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h2 id="my-rooms-heading" class="section-title">My rooms</h2>
                 <p class="section-description">Rooms you have joined.</p>
             </div>
-            <span class="count-badge" th:text="${#lists.size(rooms)} + ' rooms'">0 rooms</span>
+            <div class="flex items-center gap-2">
+                <div class="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+                    <i data-lucide="search" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                    <input id="room-search" class="input-field h-10 !min-h-0 pl-10" type="search" placeholder="Search rooms…" autocomplete="off">
+                </div>
+                <span class="count-badge shrink-0" th:text="${#lists.size(rooms)} + ' rooms'">0 rooms</span>
+            </div>
         </div>
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <article th:each="room : ${rooms}" class="room-card" data-room-card th:attr="data-room-name=${#strings.toLowerCase(room.name)}">
                 <div class="flex items-start justify-between gap-3">
                     <span class="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 text-violet-600"><i data-lucide="messages-square" class="h-5 w-5"></i></span>
-                    <button class="icon-button copy-room-id" type="button" th:attr="data-copy-id=${room.id}" aria-label="Copy room ID" title="Copy room ID"><i data-lucide="copy" class="h-4 w-4"></i></button>
                 </div>
                 <h3 class="mt-4 truncate text-base font-semibold text-slate-900" th:text="${room.name}">Room name</h3>
                 <div class="mt-2 flex items-center gap-2 text-xs text-slate-500">
                     <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                     <span th:text="${room.members.size()} + ' members'">0 members</span>
                 </div>
+                <p class="mt-2 text-xs font-medium text-indigo-600"
+                   th:text="${#strings.toUpperCase(room.languageA) + ' ↔ ' + #strings.toUpperCase(room.languageB)}">VI ↔ JA</p>
                 <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                    <code class="max-w-[65%] truncate text-xs text-slate-400" th:text="${room.id}">room-id</code>
+                    <div class="flex min-w-0 max-w-[65%] items-center gap-1">
+                        <code class="min-w-0 truncate text-xs text-slate-400" th:text="${room.id}">room-id</code>
+                        <button class="icon-button copy-room-id !h-8 !w-8" type="button" th:attr="data-copy-id=${room.id}" aria-label="Copy room ID" title="Copy room ID"><i data-lucide="copy" class="h-3.5 w-3.5"></i></button>
+                    </div>
                     <a th:href="@{/rooms/{id}(id=${room.id})}" class="button-secondary !px-3 !py-2">Enter room <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i></a>
                 </div>
             </article>
@@ -73,20 +115,24 @@
             <article th:each="room : ${discoverRooms}" class="room-card" data-room-card th:attr="data-room-name=${#strings.toLowerCase(room.name)}">
                 <div class="flex items-start justify-between gap-3">
                     <span class="grid h-10 w-10 place-items-center rounded-xl bg-sky-50 text-sky-600"><i data-lucide="door-open" class="h-5 w-5"></i></span>
-                    <button class="icon-button copy-room-id" type="button" th:attr="data-copy-id=${room.id}" aria-label="Copy room ID" title="Copy room ID"><i data-lucide="copy" class="h-4 w-4"></i></button>
                 </div>
                 <h3 class="mt-4 truncate text-base font-semibold text-slate-900" th:text="${room.name}">Room name</h3>
                 <div class="mt-2 flex items-center gap-2 text-xs text-slate-500">
                     <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                     <span th:text="${room.members.size()} + ' members'">0 members</span>
                 </div>
+                <p class="mt-2 text-xs font-medium text-indigo-600"
+                   th:text="${#strings.toUpperCase(room.languageA) + ' ↔ ' + #strings.toUpperCase(room.languageB)}">VI ↔ JA</p>
                 <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                    <code class="max-w-[65%] truncate text-xs text-slate-400" th:text="${room.id}">room-id</code>
+                    <div class="flex min-w-0 max-w-[65%] items-center gap-1">
+                        <code class="min-w-0 truncate text-xs text-slate-400" th:text="${room.id}">room-id</code>
+                        <button class="icon-button copy-room-id !h-8 !w-8" type="button" th:attr="data-copy-id=${room.id}" aria-label="Copy room ID" title="Copy room ID"><i data-lucide="copy" class="h-3.5 w-3.5"></i></button>
+                    </div>
                     <button class="button-primary !px-3 !py-2 join-room-button" type="button" th:attr="data-join-id=${room.id}">Join room <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i></button>
                 </div>
             </article>
         </div>
-        <div th:if="${#lists.isEmpty(discoverRooms)}" class="empty-state mt-3">
+        <div th:if="${#lists.isEmpty(discoverRooms)}" class="empty-state mt-3 !py-[22px]">
             <span class="empty-icon"><i data-lucide="sparkles" class="h-5 w-5"></i></span>
             <p class="mt-3 text-sm font-semibold text-slate-700">You’re all caught up</p>
             <p class="mt-1 text-sm text-slate-500">There are no other rooms to discover right now.</p>

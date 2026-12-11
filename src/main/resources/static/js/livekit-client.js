@@ -1,3 +1,4 @@
+import { closeFullscreen } from "./fullscreen.js";
 import { Room, RoomEvent, Track } from "https://cdn.jsdelivr.net/npm/livekit-client@2.9.0/dist/livekit-client.esm.mjs";
 
 const app = document.querySelector("#chat-app");
@@ -14,6 +15,7 @@ if (app) {
     let microphoneEnabled = false;
     let cameraEnabled = false;
     let screenShareEnabled = false;
+    let screenShareTileId = 0;
 
     function resolveLiveKitUrl(configuredUrl) {
         const match = window.location.hostname.match(/^(.+)-8080\.(.+)$/);
@@ -35,6 +37,22 @@ if (app) {
         name.className = "participant-name";
         name.textContent = participant.name || participant.identity;
         tile.append(name);
+        if (!local && source === Track.Source.ScreenShare) {
+            tile.id = `screen-share-tile-${++screenShareTileId}`;
+            const fullscreenButton = document.createElement("button");
+            fullscreenButton.type = "button";
+            fullscreenButton.className = "button-secondary screen-share-fullscreen-button !min-h-9 !px-2.5 !text-xs";
+            fullscreenButton.dataset.fullscreenTarget = tile.id;
+            fullscreenButton.dataset.expandLabel = "View shared screen fullscreen";
+            fullscreenButton.dataset.exitLabel = "Exit shared screen fullscreen";
+            fullscreenButton.dataset.fullscreenText = "Fullscreen";
+            fullscreenButton.dataset.exitText = "Exit fullscreen";
+            fullscreenButton.setAttribute("aria-label", fullscreenButton.dataset.expandLabel);
+            fullscreenButton.setAttribute("aria-pressed", "false");
+            fullscreenButton.title = fullscreenButton.dataset.expandLabel;
+            fullscreenButton.innerHTML = '<span data-fullscreen-icon-slot><i data-lucide="maximize-2" class="h-4 w-4"></i></span><span data-fullscreen-label>Fullscreen</span>';
+            tile.append(fullscreenButton);
+        }
         if (track.kind === Track.Kind.Video) {
             const element = track.attach();
             element.autoplay = true;
@@ -49,15 +67,22 @@ if (app) {
         }
         if (local) tile.classList.add("local-video");
         grid.append(tile);
+        window.lucide?.createIcons({ root: tile });
     }
 
     function detachParticipant(participant) {
-        grid.querySelectorAll(`[data-identity="${CSS.escape(participant.identity)}"]`).forEach(tile => tile.remove());
+        grid.querySelectorAll(`[data-identity="${CSS.escape(participant.identity)}"]`).forEach(removeTile);
     }
 
     function detachTrack(participant, source) {
         const selector = `[data-identity="${CSS.escape(participant.identity)}"][data-source="${CSS.escape(source)}"]`;
-        grid.querySelector(selector)?.remove();
+        const tile = grid.querySelector(selector);
+        if (tile) removeTile(tile);
+    }
+
+    function removeTile(tile) {
+        void closeFullscreen(tile).catch(exception => showCallMessage(`Could not exit fullscreen: ${exception.message}`));
+        tile.remove();
     }
 
     function setButtonState(button, label, icon, enabled) {
@@ -78,6 +103,28 @@ if (app) {
     function showCallMessage(message) {
         error.textContent = message;
         error.classList.remove("hidden");
+    }
+
+    document.addEventListener("lingua:fullscreen-error", event => {
+        if (event.detail.targetId?.startsWith("screen-share-tile-")) showCallMessage(event.detail.message);
+    });
+
+    // This cleanup hook is called by the room-leave flow before navigating away.
+    async function disconnectCall() {
+        if (room) await room.disconnect();
+        room = undefined;
+        grid.querySelectorAll(".video-tile").forEach(removeTile);
+        controls.classList.add("hidden");
+        leaveButton.classList.add("hidden");
+        joinButton.classList.remove("hidden");
+        joinButton.disabled = false;
+        microphoneEnabled = false;
+        cameraEnabled = false;
+        screenShareEnabled = false;
+        error.classList.add("hidden");
+        grid.innerHTML = '<div class="video-placeholder"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-slate-800 text-slate-400"><i data-lucide="users" class="h-5 w-5"></i></span><p class="mt-3 text-sm font-medium text-slate-300">Your call is ready</p><p class="mt-1 text-xs text-slate-500">Join to connect with this room.</p></div>';
+        window.lucide?.createIcons();
+        updateControlLabels();
     }
 
     function isMediaDeviceError(exception) {
@@ -178,6 +225,7 @@ if (app) {
             if (!response.ok) throw new Error(await window.readProblem(response));
             const credentials = await response.json();
             room = new Room();
+            // WebRTC track events add/remove participant tiles and screen-share controls.
             room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => attachTrack(track, participant));
             room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
                 track.detach().forEach(element => element.remove());
@@ -212,20 +260,6 @@ if (app) {
         }
     });
 
-    leaveButton.addEventListener("click", async () => {
-        if (room) await room.disconnect();
-        room = undefined;
-        grid.replaceChildren();
-        controls.classList.add("hidden");
-        leaveButton.classList.add("hidden");
-        joinButton.classList.remove("hidden");
-        joinButton.disabled = false;
-        microphoneEnabled = false;
-        cameraEnabled = false;
-        screenShareEnabled = false;
-        error.classList.add("hidden");
-        grid.innerHTML = '<div class="video-placeholder"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-slate-800 text-slate-400"><i data-lucide="users" class="h-5 w-5"></i></span><p class="mt-3 text-sm font-medium text-slate-300">Your call is ready</p><p class="mt-1 text-xs text-slate-500">Join to connect with this room.</p></div>';
-        window.lucide?.createIcons();
-        updateControlLabels();
-    });
+    leaveButton.addEventListener("click", disconnectCall);
+    window.linguaCall = { disconnect: disconnectCall };
 }

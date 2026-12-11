@@ -24,9 +24,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
-<body class="min-h-screen bg-canvas font-sans text-ink antialiased">
-<div th:replace="~{fragments/navbar :: navbar}"></div>
-<main class="site-main">
+<body class="min-h-screen bg-canvas font-sans text-ink antialiased"
+      th:classappend="${hideSiteHeader == true} ? 'room-page' : ''">
+<div th:unless="${hideSiteHeader == true}">
+    <div th:replace="~{fragments/navbar :: navbar}"></div>
+</div>
+<main class="site-main" th:classappend="${hideSiteHeader == true} ? 'room-main' : ''">
     <div layout:fragment="content"></div>
 </main>
 <script src="https://unpkg.com/lucide@latest"></script>

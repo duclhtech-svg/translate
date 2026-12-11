@@ -3,6 +3,7 @@ package com.example.translator.controller.mvc;
 import com.example.translator.controller.api.CurrentUserResolver;
 import com.example.translator.service.ChatService;
 import com.example.translator.service.TranslationService;
+import com.example.translator.util.LanguageCatalog;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -54,7 +55,12 @@ public class DashboardController {
         model.addAttribute("user", user);
         model.addAttribute("rooms", myRooms);
         model.addAttribute("discoverRooms", chat.discoverRooms().stream()
-                .filter(room -> !room.hasMember(user.getId())).toList());
+                .filter(room -> !room.hasMember(user.getId()) && room.getMembers().size() < 2).toList());
+        model.addAttribute("languages", LanguageCatalog.all());
+        String defaultLanguageA = LanguageCatalog.supports(user.getPreferredLanguage())
+                ? user.getPreferredLanguage() : "vi";
+        model.addAttribute("defaultLanguageA", defaultLanguageA);
+        model.addAttribute("defaultLanguageB", "ja".equals(defaultLanguageA) ? "vi" : "ja");
         model.addAttribute("activePage", "rooms");
         return "room/chat-rooms";
     }

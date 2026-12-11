@@ -13,10 +13,18 @@ document.querySelector("#create-room-form")?.addEventListener("submit", async ev
     button.disabled = true;
     roomsStatus.textContent = "Creating room…";
     try {
+        const formData = new FormData(form);
+        const languageA = formData.get("languageA")?.toString();
+        const languageB = formData.get("languageB")?.toString();
+        if (languageA === languageB) throw new Error("Choose two different room languages.");
         const response = await window.apiRequest("/api/rooms", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: new FormData(form).get("name") })
+            body: JSON.stringify({
+                name: formData.get("name"),
+                languageA,
+                languageB
+            })
         });
         if (!response.ok) throw new Error(await window.readProblem(response));
         const room = await response.json();
@@ -25,6 +33,12 @@ document.querySelector("#create-room-form")?.addEventListener("submit", async ev
         roomsStatus.textContent = error.message || "Could not create room.";
         button.disabled = false;
     }
+});
+
+document.querySelector("#swap-room-languages")?.addEventListener("click", () => {
+    const languageA = document.querySelector("#new-room-language-a");
+    const languageB = document.querySelector("#new-room-language-b");
+    [languageA.value, languageB.value] = [languageB.value, languageA.value];
 });
 
 document.querySelector("#join-room-form")?.addEventListener("submit", async event => {

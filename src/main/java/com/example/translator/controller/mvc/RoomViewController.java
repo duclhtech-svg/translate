@@ -2,6 +2,7 @@ package com.example.translator.controller.mvc;
 
 import com.example.translator.controller.api.CurrentUserResolver;
 import com.example.translator.service.ChatService;
+import com.example.translator.util.LanguageCatalog;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -25,7 +26,11 @@ public class RoomViewController {
         model.addAttribute("room", room);
         model.addAttribute("user", user);
         model.addAttribute("messages", chat.recentMessages(roomId, user));
+        model.addAttribute("languages", LanguageCatalog.all());
+        model.addAttribute("ownLanguage", room.getLanguageForMember(user.getId()));
+        model.addAttribute("otherLanguage", room.getOtherLanguageForMember(user.getId()));
         model.addAttribute("activePage", "rooms");
+        model.addAttribute("hideSiteHeader", true);
         return "room/index";
     }
 }

@@ -22,6 +22,9 @@ public class ChatMessage {
     @Column(nullable = false, length = 4000)
     private String content;
 
+    @Column(name = "original_language", nullable = false, length = 12)
+    private String originalLanguage;
+
     @Column(name = "translations_json", columnDefinition = "TEXT")
     private String translationsJson;
 
@@ -30,16 +33,18 @@ public class ChatMessage {
 
     protected ChatMessage() {}
 
-    public ChatMessage(ChatRoom room, AppUser sender, String content) {
+    public ChatMessage(ChatRoom room, AppUser sender, String content, String originalLanguage) {
         this.room = room;
         this.sender = sender;
         this.content = content;
+        this.originalLanguage = originalLanguage;
     }
 
     public UUID getId() { return id; }
     public ChatRoom getRoom() { return room; }
     public AppUser getSender() { return sender; }
     public String getContent() { return content; }
+    public String getOriginalLanguage() { return originalLanguage; }
     public String getTranslationsJson() { return translationsJson; }
     public Instant getSentAt() { return sentAt; }
     public void setTranslationsJson(String translationsJson) { this.translationsJson = translationsJson; }

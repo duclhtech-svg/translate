@@ -3,95 +3,203 @@
       layout:decorate="~{layouts/base}">
 <head><title th:text="${room.name}">Chat room</title></head>
 <body>
-<section layout:fragment="content" class="space-y-6">
-    <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div class="min-w-0">
-            <a th:href="@{/rooms}" class="quiet-action mb-3 inline-flex"><i data-lucide="arrow-left" class="h-4 w-4"></i>All rooms</a>
-            <div class="flex items-center gap-3">
-                <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-600"><i data-lucide="messages-square" class="h-5 w-5"></i></span>
-                <div class="min-w-0">
-                    <h1 class="truncate text-2xl font-semibold tracking-tight text-slate-950" th:text="${room.name}">Room name</h1>
-                    <p class="mt-1 truncate text-xs text-slate-400" th:text="${room.id}">room-id</p>
-                </div>
+<section layout:fragment="content" class="room-page-layout">
+    <header class="room-header flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-5">
+        <div class="flex min-w-0 items-center gap-3">
+            <a th:href="@{/rooms}" class="quiet-action shrink-0" aria-label="All rooms">
+                <i data-lucide="arrow-left" class="h-4 w-4"></i><span class="hidden sm:inline">All rooms</span>
+            </a>
+            <span class="h-8 w-px shrink-0 bg-slate-200"></span>
+            <div class="min-w-0">
+                <h1 class="truncate text-sm font-semibold tracking-tight text-slate-950 sm:text-base" th:text="${room.name}">Room name</h1>
+                <p class="hidden truncate text-[10px] text-slate-400 sm:block" th:text="${room.id}">room-id</p>
             </div>
+            <button id="copy-room-id" type="button" class="icon-button !h-8 !w-8"
+                    th:attr="data-copy-id=${room.id}" aria-label="Copy room ID" title="Copy room ID">
+                <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+            </button>
+            <span data-chat-connection-status class="room-connection-status status-pill status-pending shrink-0" role="status" aria-live="polite">
+                <span class="h-1.5 w-1.5 rounded-full bg-current"></span><span class="hidden sm:inline">Connecting…</span>
+            </span>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <label class="sr-only" for="preferred-language">Preferred language</label>
-            <select id="preferred-language" class="input-field !w-auto">
-                <option value="en" th:selected="${user.preferredLanguage == 'en'}">English</option><option value="vi" th:selected="${user.preferredLanguage == 'vi'}">Vietnamese</option>
-                <option value="ja" th:selected="${user.preferredLanguage == 'ja'}">Japanese</option><option value="ko" th:selected="${user.preferredLanguage == 'ko'}">Korean</option>
-                <option value="fr" th:selected="${user.preferredLanguage == 'fr'}">French</option><option value="de" th:selected="${user.preferredLanguage == 'de'}">German</option>
-                <option value="es" th:selected="${user.preferredLanguage == 'es'}">Spanish</option><option value="zh" th:selected="${user.preferredLanguage == 'zh'}">Chinese</option>
-            </select>
-            <button type="button" id="join-video" class="button-primary"><i data-lucide="video" class="h-4 w-4"></i>Join video call</button>
-            <button type="button" id="leave-video" class="button-secondary hidden"><i data-lucide="phone-off" class="h-4 w-4"></i>Leave call</button>
+
+        <div class="flex shrink-0 items-center gap-2">
+            <div class="room-language-controls flex items-center gap-1.5">
+                <label class="flex min-w-0 items-center gap-1.5">
+                    <span class="room-language-label hidden text-[10px] font-semibold text-slate-500 sm:inline">My language</span>
+                    <select id="source-language" class="language-select room-language-select !min-h-9 !w-[5.5rem] !min-w-0 !rounded-lg !border !border-slate-200 !bg-white !px-2 !py-1.5 !text-xs">
+                        <option th:each="language : ${languages}"
+                                th:if="${language.code == room.languageA or language.code == room.languageB}"
+                                th:value="${language.code}" th:selected="${language.code == ownLanguage}"
+                                th:text="${#strings.toUpperCase(language.code)}">VI</option>
+                    </select>
+                </label>
+                <button id="swap-languages" type="button" class="icon-button !h-8 !w-8 border border-slate-200 bg-white"
+                        aria-label="Swap source and target languages" title="Swap languages">
+                    <i data-lucide="arrow-left-right" class="h-3.5 w-3.5"></i>
+                </button>
+                <label class="flex min-w-0 items-center gap-1.5">
+                    <span class="room-language-label hidden text-[10px] font-semibold text-slate-500 sm:inline">Partner language</span>
+                    <select id="preferred-language" class="language-select room-language-select !min-h-9 !w-[5.5rem] !min-w-0 !rounded-lg !border !border-slate-200 !bg-white !px-2 !py-1.5 !text-xs">
+                        <option th:each="language : ${languages}"
+                                th:if="${language.code == room.languageA or language.code == room.languageB}"
+                                th:value="${language.code}" th:selected="${language.code == otherLanguage}"
+                                th:text="${#strings.toUpperCase(language.code)}">JA</option>
+                    </select>
+                </label>
+            </div>
+            <button id="leave-room" type="button" class="button-danger !min-h-9 !px-2.5 !py-1.5 text-xs sm:!px-3">
+                <i data-lucide="log-out" class="h-3.5 w-3.5"></i><span class="hidden sm:inline">Leave room</span>
+            </button>
         </div>
     </header>
 
-    <div id="chat-app" th:attr="data-room-id=${room.id},data-user-id=${user.id},data-user-name=${user.displayName}" class="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,.8fr)]">
-        <section class="surface-card overflow-hidden">
-            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-                <div>
-                    <h2 class="section-title">Video call</h2>
-                    <p class="section-description">Join with or without a camera or microphone.</p>
+    <div id="chat-app" th:attr="data-room-id=${room.id},data-user-id=${user.id},data-user-name=${user.displayName},data-own-language=${ownLanguage},data-other-language=${otherLanguage},data-language-a=${room.languageA},data-language-b=${room.languageB}"
+         class="room-workspace grid min-h-0 flex-1 grid-cols-1 gap-4 p-3 lg:grid-cols-12 lg:p-4">
+        <aside id="room-sidebar" class="room-call-column flex min-h-0 flex-col gap-3 lg:col-span-7" aria-label="Call and participants">
+            <section id="participants-panel" class="surface-card shrink-0 overflow-hidden" aria-labelledby="participants-title">
+                <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5">
+                    <div class="flex min-w-0 items-center gap-2">
+                        <h2 id="participants-title" class="section-title whitespace-nowrap">In this room</h2>
+                        <p class="hidden truncate text-xs text-slate-400 sm:block">Participants and preferred languages</p>
+                    </div>
+                    <span class="count-badge shrink-0" th:text="${room.members.size()} + ' people'">2 people</span>
                 </div>
-                <span class="grid h-9 w-9 place-items-center rounded-lg bg-slate-50 text-slate-500"><i data-lucide="video" class="h-4 w-4"></i></span>
-            </div>
-            <div class="p-4 sm:p-5">
-                <div id="call-error" class="notice notice-warning mb-4 hidden" role="status"></div>
-                <div id="call-controls" class="mb-4 hidden flex flex-wrap gap-2">
-                    <button id="toggle-microphone" type="button" class="button-secondary call-toggle" aria-pressed="false"><i data-lucide="mic-off" class="h-4 w-4"></i>Mic off</button>
-                    <button id="toggle-camera" type="button" class="button-secondary call-toggle" aria-pressed="false"><i data-lucide="video-off" class="h-4 w-4"></i>Camera off</button>
-                    <button id="toggle-screen-share" type="button" class="button-secondary call-toggle" aria-pressed="false"><i data-lucide="monitor-up" class="h-4 w-4"></i>Share screen</button>
-                </div>
-                <div id="video-grid" class="video-grid">
-                    <div class="video-placeholder">
-                        <span class="grid h-12 w-12 place-items-center rounded-2xl bg-slate-800 text-slate-400"><i data-lucide="users" class="h-5 w-5"></i></span>
-                        <p class="mt-3 text-sm font-medium text-slate-300">Your call is ready</p>
-                        <p class="mt-1 text-xs text-slate-500">Join to connect with this room.</p>
+                <div class="flex flex-wrap gap-2 p-2.5">
+                    <div th:each="participant : ${room.members}" data-participant
+                         th:attr="data-participant-id=${participant.id},data-language=${participant.id == room.languageAUser.id ? room.languageA : room.languageB}"
+                         class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2">
+                        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold text-indigo-600 ring-1 ring-slate-200"
+                              th:text="${#strings.substring(participant.displayName, 0, 1).toUpperCase()}">L</span>
+                        <span class="min-w-0 flex-1 truncate text-xs font-medium text-slate-700"
+                              th:text="${participant.id == user.id ? participant.displayName + ' (you)' : participant.displayName}">Participant</span>
+                        <span class="language-badge shrink-0" th:text="${#strings.toUpperCase(participant.id == room.languageAUser.id ? room.languageA : room.languageB)}">EN</span>
                     </div>
                 </div>
-            </div>
-        </section>
+            </section>
 
-        <section class="surface-card flex min-h-[480px] flex-col overflow-hidden">
-            <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-                <div>
-                    <h2 class="section-title">Room conversation</h2>
-                    <p class="section-description">Messages are shared with everyone in this room.</p>
-                </div>
-                <span class="grid h-9 w-9 place-items-center rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="message-circle" class="h-4 w-4"></i></span>
-            </div>
-            <div id="chat-messages" class="chat-messages flex-1 px-5 py-2">
-                <article th:each="message : ${messages}" class="message">
-                    <div class="flex items-baseline justify-between gap-3">
-                        <strong class="truncate text-sm font-semibold text-slate-800" th:text="${message.senderName}">User</strong>
-                        <time class="shrink-0 text-xs text-slate-400" th:text="${#temporals.format(message.sentAt, 'HH:mm')}">12:00</time>
+            <section id="call-panel" class="surface-card flex min-h-0 flex-1 flex-col overflow-hidden" aria-labelledby="call-title">
+                <div class="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5">
+                    <div class="flex min-w-0 items-center gap-2">
+                        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="video" class="h-4 w-4"></i></span>
+                        <div class="min-w-0">
+                            <h2 id="call-title" class="section-title">Voice &amp; video</h2>
+                            <p class="hidden text-[11px] text-slate-400 sm:block">A quiet place for a face-to-face conversation.</p>
+                        </div>
                     </div>
-                    <div class="message-content mt-1.5 text-sm leading-6 text-slate-600" th:text="${message.content}">Message</div>
-                    <div th:each="translation : ${message.translations}" class="mt-2 rounded-lg bg-indigo-50/70 px-3 py-2 text-sm text-indigo-800">
-                        <span class="mr-1 text-xs font-semibold uppercase" th:text="${translation.key}">en</span><span th:text="${translation.value}">Translation</span>
+                    <span class="status-pill status-completed shrink-0"><span class="h-1.5 w-1.5 rounded-full bg-current"></span>LiveKit</span>
+                </div>
+                <div class="flex min-h-0 flex-1 flex-col p-2.5 sm:p-3">
+                    <div id="call-error" class="notice notice-warning mb-2 hidden shrink-0" role="status"></div>
+                    <div id="call-stage" class="call-stage relative min-h-[360px] flex-1 overflow-hidden rounded-2xl bg-slate-950">
+                        <div id="video-grid" class="video-grid video-grid-compact absolute inset-0">
+                            <div class="video-placeholder">
+                                <span class="grid h-12 w-12 place-items-center rounded-2xl bg-slate-800 text-slate-400"><i data-lucide="video" class="h-5 w-5"></i></span>
+                                <p class="mt-3 text-sm font-medium text-slate-200">Your call is ready</p>
+                                <p class="mt-1 text-xs text-slate-400">Join to connect with this room.</p>
+                            </div>
+                        </div>
+                        <button type="button" id="join-video" class="button-primary call-join-button">
+                            <i data-lucide="video" class="h-4 w-4"></i>Join call
+                        </button>
+                        <div id="call-controls" class="call-floating-controls hidden flex items-center gap-1.5 rounded-2xl border border-white/10 bg-slate-900/90 p-1.5 shadow-xl backdrop-blur">
+                            <button id="toggle-microphone" type="button" class="button-secondary call-toggle !min-h-10 !px-3 !text-xs" aria-pressed="false">
+                                <i data-lucide="mic-off" class="h-4 w-4"></i><span class="hidden sm:inline">Mic off</span>
+                            </button>
+                            <button id="toggle-camera" type="button" class="button-secondary call-toggle !min-h-10 !px-3 !text-xs" aria-pressed="false">
+                                <i data-lucide="video-off" class="h-4 w-4"></i><span class="hidden sm:inline">Camera off</span>
+                            </button>
+                            <button id="toggle-screen-share" type="button" class="button-secondary call-toggle !min-h-10 !px-3 !text-xs" aria-pressed="false">
+                                <i data-lucide="monitor-up" class="h-4 w-4"></i><span class="hidden sm:inline">Share screen</span>
+                            </button>
+                            <button type="button" id="leave-video" class="button-danger hidden !min-h-10 !px-3 !text-xs" aria-label="Leave call">
+                                <i data-lucide="phone-off" class="h-4 w-4"></i><span class="hidden sm:inline">Leave call</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </aside>
+
+        <div id="room-resizer" class="room-resizer hidden lg:flex" role="separator" aria-label="Resize call and conversation panels"
+             aria-controls="room-sidebar conversation-panel" aria-orientation="vertical" aria-valuemin="20" aria-valuemax="80" aria-valuenow="58" tabindex="0">
+            <span class="room-resizer-handle"></span>
+        </div>
+
+        <section id="conversation-panel" class="surface-card flex min-h-0 flex-col overflow-hidden" aria-labelledby="conversation-title">
+            <div class="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
+                <div class="min-w-0">
+                    <h2 id="conversation-title" class="section-title">Conversation</h2>
+                    <p class="hidden text-[11px] text-slate-400 sm:block">Your language first, your partner’s below.</p>
+                    <div class="room-chat-feedback" aria-live="polite">
+                        <p id="typing-indicator" class="hidden truncate text-xs font-medium text-indigo-600" role="status"></p>
+                        <p id="chat-error" class="hidden truncate text-xs text-rose-600" role="status"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="chat-messages" class="chat-messages min-h-0 flex-1 overflow-y-auto px-3 py-2 sm:px-4" aria-live="polite" aria-relevant="additions">
+                <article th:each="message : ${messages}" data-message
+                         th:attr="data-message-id=${message.id},data-sender-id=${message.senderId},data-source-language=${message.originalLanguage}"
+                         th:classappend="${message.senderId == user.id} ? 'justify-end' : 'justify-start'"
+                         class="flex py-2">
+                    <div th:classappend="${message.senderId == user.id} ? 'border-indigo-100 bg-indigo-50/80' : 'border-slate-200 bg-white'"
+                         class="message-bubble w-fit max-w-[82%] rounded-2xl border px-3 py-2.5 shadow-sm">
+                        <div class="flex items-center gap-2">
+                            <strong class="max-w-40 truncate text-xs font-semibold text-slate-700"
+                                    th:text="${message.senderId == user.id ? 'You' : message.senderName}">User</strong>
+                            <time class="ml-auto shrink-0 text-[11px] text-slate-400"
+                                  th:text="${#temporals.format(message.sentAt, 'HH:mm')}">12:00</time>
+                        </div>
+                        <p data-original-text class="hidden" th:text="${message.content}">Original message</p>
+                        <div data-translations class="hidden">
+                            <div th:each="translation : ${message.translations}" data-translation-entry
+                                 th:attr="data-language=${translation.key}">
+                                <span data-translation-text th:text="${translation.value}">Translated message</span>
+                            </div>
+                        </div>
+                        <div data-view-tier="primary" class="message-language-tier mt-2">
+                            <div class="flex items-center gap-2">
+                                <span data-view-language class="language-badge">VI</span>
+                                <span data-view-status class="translation-status">Original</span>
+                                <button type="button" class="icon-button copy-view-text ml-auto !h-7 !w-7"
+                                        aria-label="Copy message text" title="Copy message text"><i data-lucide="copy" class="h-3.5 w-3.5"></i></button>
+                            </div>
+                            <p data-view-text class="message-content mt-1 text-sm font-medium leading-5 text-slate-800"></p>
+                        </div>
+                        <div data-view-tier="secondary" class="message-language-tier translation-display mt-2 border-t border-slate-200/80 pt-2">
+                            <div class="flex items-center gap-2">
+                                <span data-view-language class="language-badge language-badge-target">JA</span>
+                                <span data-view-status class="translation-status">Translated</span>
+                                <button type="button" class="icon-button copy-view-text ml-auto !h-7 !w-7"
+                                        aria-label="Copy message text" title="Copy message text"><i data-lucide="copy" class="h-3.5 w-3.5"></i></button>
+                            </div>
+                            <p data-view-text class="message-content mt-1 whitespace-pre-wrap text-sm leading-5 text-indigo-950"></p>
+                        </div>
                     </div>
                 </article>
-                <div id="empty-chat" th:if="${#lists.isEmpty(messages)}" class="py-12 text-center">
-                    <span class="empty-icon"><i data-lucide="messages-square" class="h-5 w-5"></i></span>
-                    <p class="mt-3 text-sm font-medium text-slate-600">Start the conversation</p>
-                    <p class="mt-1 text-xs text-slate-400">Your messages will appear here.</p>
+                <div id="empty-chat" th:if="${#lists.isEmpty(messages)}" class="grid min-h-48 place-items-center py-8 text-center">
+                    <div>
+                        <span class="empty-icon"><i data-lucide="messages-square" class="h-5 w-5"></i></span>
+                        <p class="mt-3 text-sm font-semibold text-slate-700">Start the conversation</p>
+                        <p class="mt-1 text-xs text-slate-400">Your messages will appear here.</p>
+                    </div>
                 </div>
             </div>
-            <div class="border-t border-slate-100 p-4">
-                <form id="chat-form" class="flex items-end gap-2">
+
+            <div class="shrink-0 border-t border-slate-100 bg-white p-3 sm:p-4">
+                <form id="chat-form" class="composer flex items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2 focus-within:border-indigo-300 focus-within:ring-4 focus-within:ring-indigo-100/70">
                     <label class="sr-only" for="chat-content">Your message</label>
-                    <textarea id="chat-content" class="input-field min-h-[44px] resize-y py-2.5" maxlength="4000" rows="1" placeholder="Write a message…" required></textarea>
-                    <button class="button-primary h-11 shrink-0 px-3" type="submit" aria-label="Send message"><i data-lucide="send" class="h-4 w-4"></i></button>
+                    <textarea id="chat-content" class="min-h-10 max-h-36 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm leading-5 text-slate-800 outline-none placeholder:text-slate-400 focus:ring-0"
+                              maxlength="4000" rows="1" placeholder="Write in any language…" required></textarea>
+                    <button class="button-primary h-10 shrink-0 !rounded-xl !px-3" type="submit" aria-label="Send message">
+                        <i data-lucide="send" class="h-4 w-4"></i><span class="hidden sm:inline">Send</span>
+                    </button>
                 </form>
-                <div class="mt-3 flex items-center justify-between gap-3">
-                    <label class="inline-flex items-center gap-2 text-xs text-slate-500">
-                        <input id="translate-message" type="checkbox" class="h-4 w-4 rounded border-slate-300 accent-indigo-600">
-                        Translate for recipients
-                    </label>
-                    <p id="chat-error" class="min-h-4 text-right text-xs text-slate-500" role="status"></p>
+                <div class="mt-1.5 flex items-center justify-between gap-2 px-1">
+                    <p class="text-[10px] text-slate-400">Enter to send <span class="px-1">·</span> Shift + Enter for a new line</p>
                 </div>
+                <p id="translation-status" class="sr-only" role="status" aria-live="polite"></p>
             </div>
         </section>
     </div>
@@ -99,6 +207,7 @@
 <section layout:fragment="pageScripts">
     <script type="module" th:src="@{/js/chat.js}"></script>
     <script type="module" th:src="@{/js/livekit-client.js}"></script>
+    <script th:src="@{/js/room-layout.js}"></script>
 </section>
 </body>
 </html>

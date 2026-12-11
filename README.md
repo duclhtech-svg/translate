@@ -45,7 +45,7 @@ Database schema changes are managed by Flyway. Do not use the development creden
 
 - Session-backed form authentication, Redis HTTP sessions, account registration and language preference.
 - Document upload and asynchronous jobs (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`); raw and translated objects use separate MinIO buckets. Completed downloads use 15-minute presigned URLs.
-- Room create/list/join, authenticated room membership, chat history and Redis Pub/Sub fan-out to each Spring instance. Recent messages are cached in Redis.
+- Room create/list/join/leave, authenticated two-person room membership, chat history and Redis Pub/Sub fan-out to each Spring instance. A room stores its language pair; the creator starts on the first language and the partner starts on the reverse direction. Recent messages are cached in Redis. Each message retains its source language and is displayed in both room languages, ordered for each participant. Room chat, participant/call panels, and remote screen shares support fullscreen viewing.
 - LiveKit access tokens are issued only to room members; the room view can join/leave calls and render local/remote tracks.
 - REST endpoints use JSON and Spring Problem Details for API errors. CSRF protection remains enabled except for the SockJS transport endpoint; STOMP room subscriptions and message sends are checked against authenticated membership.
 
@@ -61,12 +61,13 @@ Main endpoints:
 | `GET` | `/api/translations/{id}` | Get owned job and available download URL |
 | `GET` | `/api/translations/{id}/download` | Redirect to a short-lived download URL |
 | `POST` | `/api/text-translations` | Translate text (`text`, `sourceLanguage`, `targetLanguage`) |
-| `GET`, `POST` | `/api/rooms` | List or create rooms |
+| `GET`, `POST` | `/api/rooms` | List rooms or create one with `name`, `languageA`, and `languageB` |
 | `POST` | `/api/rooms/{id}/join` | Join a room |
+| `POST` | `/api/rooms/{id}/leave` | Leave a room and remove the current user's membership |
 | `GET` | `/api/rooms/{id}/messages` | Read recent messages as a member |
 | `POST` | `/api/livekit/token?roomId={id}` | Generate a room-member LiveKit token |
 | `POST` | `/api/users/me/language` | Update recipient translation language |
-| STOMP | `/app/rooms/{id}/send` | Send a message (`content`, `translateForRecipients`) |
+| STOMP | `/app/rooms/{id}/send` | Send a message (`content`, optional `sourceLanguage`, `targetLanguage`, `translateForRecipients`) |
 | STOMP | `/topic/rooms/{id}` | Subscribe to messages as a room member |
 
 ## Translation providers
